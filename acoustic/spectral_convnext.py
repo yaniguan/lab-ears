@@ -878,9 +878,9 @@ class MultiResSpectralConvNeXtDetector:
         mask_ratio: float = 0.35,
         subspace_dim: int = 96,
         knn_k: int = 3,
-        w_knn: float = 0.50,
-        w_recon: float = 0.30,
-        w_maha: float = 0.20,
+        w_knn: float = 0.30,
+        w_recon: float = 0.55,
+        w_maha: float = 0.15,
         pooling: str = "mean",
         window_frames: int = 64,
         hop_frames: int = 32,
@@ -1013,26 +1013,26 @@ class MultiResSpectralConvNeXtDetector:
         T_pad: int,
         device: str,
     ) -> "torch.Tensor":
-        """Build 4 disjoint 25% `(4, 1, F, T_pad)` patch masks covering 100% of `(F, T_pad)`."""
+        """Build 2 disjoint 50% checkerboard `(2, 1, F, T_pad)` patch masks covering 100% of `(F, T_pad)`."""
         pf, pt = 8, 8
         nf = max(1, F_bins // pf)
         nt = max(1, T_pad // pt)
         grid_f = torch.arange(nf, device=device).view(nf, 1)
         grid_t = torch.arange(nt, device=device).view(1, nt)
-        mod4 = (grid_f * 2 + (grid_t % 2) + (grid_t // 2)) % 4  # (nf, nt) in {0,1,2,3}
+        mod2 = (grid_f + grid_t) % 2  # (nf, nt) in {0, 1}
         masks = []
-        for k in range(4):
-            m_grid = (mod4 == k).float().unsqueeze(0).unsqueeze(0)  # (1, 1, nf, nt)
+        for k in range(2):
+            m_grid = (mod2 == k).float().unsqueeze(0).unsqueeze(0)  # (1, 1, nf, nt)
             m_full = F_nn.interpolate(m_grid, size=(F_bins, T_pad), mode="nearest")
             masks.append(m_full)
-        return torch.cat(masks, dim=0)  # (4, 1, F, T_pad)
+        return torch.cat(masks, dim=0)  # (2, 1, F, T_pad)
 
     @torch.inference_mode() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
     def _encode_and_recon_patches(
         self,
         patches_with_len: Sequence[Tuple[np.ndarray, int]],
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Return `(top_decile_recon_errors[N], descriptors[N, D_desc])` for `N` patches."""
+        """Return `(hybrid_recon_errors[N], descriptors[N, D_desc])` for `N` patches."""
         if torch is None or self.net_ is None:
             raise RuntimeError("PyTorch SpectralConvNeXtAutoencoder is not initialized")
         self.net_.eval()
@@ -1051,7 +1051,8 @@ class MultiResSpectralConvNeXtDetector:
 
         for t_pad, idxs in by_tpad.items():
             F_bins = int(patches_with_len[idxs[0]][0].shape[1])
-            comp_masks = self._make_complementary_patch_masks(F_bins, t_pad, self.device)  # (4, 1, F, T)
+            comp_masks = self._make_complementary_patch_masks(F_bins, t_pad, self.device)  # (2, 1, F, T)
+            n_folds = int(comp_masks.shape[0])
 
             for start_i in range(0, len(idxs), eval_bs):
                 sub_idxs = idxs[start_i : start_i + eval_bs]
@@ -1068,48 +1069,60 @@ class MultiResSpectralConvNeXtDetector:
                 z_q90 = torch.quantile(z_flat, 0.90, dim=2)
                 lat_t = torch.cat([z_mu, z_sd, z_q90], dim=1)  # (B, 3*C2)
 
-                # 4-fold complementary masked-patch reconstruction in one batched pass
-                x_rep = x_t.unsqueeze(1).expand(B, 4, 8, F_bins, t_pad).reshape(B * 4, 8, F_bins, t_pad)
-                m_rep = comp_masks.unsqueeze(0).expand(B, 4, 1, F_bins, t_pad).reshape(
-                    B * 4, 1, F_bins, t_pad
+                # Complementary checkerboard masked-patch reconstruction in one batched pass
+                x_rep = x_t.unsqueeze(1).expand(B, n_folds, 8, F_bins, t_pad).reshape(
+                    B * n_folds, 8, F_bins, t_pad
+                )
+                m_rep = comp_masks.unsqueeze(0).expand(B, n_folds, 1, F_bins, t_pad).reshape(
+                    B * n_folds, 1, F_bins, t_pad
                 )
                 recon_rep, _ = eval_net(x_rep, patch_mask=m_rep)
                 sq_err_rep = (recon_rep - x_rep).pow(2) * m_rep  # strictly masked cells only!
-                # Sum across the 4 disjoint masks -> exact out-of-context error at EVERY (c, f, t) cell
-                full_masked_err = sq_err_rep.view(B, 4, 8, F_bins, t_pad).sum(dim=1)  # (B, 8, F, T_pad)
+                # Sum across disjoint masks -> exact out-of-context error at EVERY (c, f, t) cell
+                full_masked_err = sq_err_rep.view(B, n_folds, 8, F_bins, t_pad).sum(dim=1)  # (B, 8, F, T_pad)
                 frame_mse_t = full_masked_err.mean(dim=(1, 2))  # (B, T_pad)
+                freq_err_t = full_masked_err.mean(dim=(1, 3))  # (B, F_bins)
 
                 uniform_full = all(int(patches_with_len[i][1]) == t_pad for i in sub_idxs)
                 if uniform_full:
                     k_top = max(1, int(math.ceil(0.10 * t_pad)))
-                    top_dec_np = torch.topk(frame_mse_t, k=k_top, dim=1).values.mean(dim=1).cpu().numpy()
-                    raw_flat = torch.from_numpy(raw_batch).to(self.device).reshape(B, 4 * F_bins, t_pad)
-                    s_mu = raw_flat.mean(dim=2)
-                    s_sd = raw_flat.std(dim=2, unbiased=False)
-                    s_qs = torch.quantile(raw_flat, q_pair, dim=2)
+                    top_dec_t = torch.topk(frame_mse_t, k=k_top, dim=1).values.mean(dim=1)
+                    mean_err_t = frame_mse_t.mean(dim=1)
+                    hybrid_rec_np = (0.55 * top_dec_t + 0.45 * mean_err_t).cpu().numpy()
+
+                    # Instance-normalized dynamic statistics + global normalized shift + per-freq recon residual
+                    inst_flat = x_t[:, :4, :, :].reshape(B, 4 * F_bins, t_pad)
+                    glob_mu = x_t[:, 4:, :, :].reshape(B, 4 * F_bins, t_pad).mean(dim=2)
+                    s_sd = inst_flat.std(dim=2, unbiased=False)
+                    s_qs = torch.quantile(inst_flat, q_pair, dim=2)
                     s_p50, s_p95 = s_qs[0], s_qs[1]
                     s_crest = s_p95 - s_p50
                     desc_batch_np = (
-                        torch.cat([lat_t, s_mu, s_sd, s_p95, s_crest], dim=1)
+                        torch.cat([lat_t, freq_err_t, glob_mu, s_sd, s_p95, s_crest], dim=1)
                         .to(torch.float32)
                         .cpu()
                         .numpy()
                     )
                     for local_b, orig_i in enumerate(sub_idxs):
-                        recon_scores[orig_i] = float(top_dec_np[local_b])
+                        recon_scores[orig_i] = float(hybrid_rec_np[local_b])
                         descriptors[orig_i] = desc_batch_np[local_b]
                 else:
                     frame_mse = frame_mse_t.cpu().numpy()
+                    freq_err_np = freq_err_t.cpu().numpy()
                     lat_vec = lat_t.cpu().numpy()
                     for local_b, orig_i in enumerate(sub_idxs):
                         t_valid = max(1, int(patches_with_len[orig_i][1]))
                         f_err = frame_mse[local_b, :t_valid]
                         k_top = max(1, int(math.ceil(0.10 * len(f_err))))
                         top_decile = float(np.partition(f_err, len(f_err) - k_top)[-k_top:].mean())
-                        recon_scores[orig_i] = top_decile
+                        recon_scores[orig_i] = 0.55 * top_decile + 0.45 * float(f_err.mean())
 
-                        stat_vec = _multiscale_statistical_summary(raw_batch[local_b, :, :, :t_valid])
-                        descriptors[orig_i] = np.concatenate([lat_vec[local_b], stat_vec]).astype(np.float32)
+                        inst_sub = dual_batch[local_b, :4, :, :t_valid]
+                        glob_sub_mu = dual_batch[local_b, 4:, :, :t_valid].reshape(-1, t_valid).mean(axis=1)
+                        stat_vec = _multiscale_statistical_summary(inst_sub)[4 * F_bins :]  # [sd, p95, crest]
+                        descriptors[orig_i] = np.concatenate(
+                            [lat_vec[local_b], freq_err_np[local_b], glob_sub_mu, stat_vec]
+                        ).astype(np.float32)
 
         desc_mat = np.stack([d for d in descriptors if d is not None], axis=0)
         return recon_scores, desc_mat
