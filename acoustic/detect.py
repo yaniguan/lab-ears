@@ -393,7 +393,16 @@ def compute_oof_scores(detector, normal_mels: Iterable[np.ndarray]) -> np.ndarra
         val = d * d if detector.squared else d
         return np.array([val, val], dtype=np.float64)
 
-    max_folds = 5 if isinstance(detector, AutoencoderDetector) else min(n, 20)
+    is_neural = isinstance(detector, AutoencoderDetector) or bool(
+        getattr(detector, "is_neural_detector", False)
+    )
+    if getattr(detector, "is_neural_detector", False) and n <= 2:
+        v0 = mel_list[0].mean(axis=0).astype(np.float64)
+        v1 = mel_list[-1].mean(axis=0).astype(np.float64)
+        d = float(np.linalg.norm(v0 - v1))
+        return np.full(n, d, dtype=np.float64)
+
+    max_folds = min(5, n) if is_neural else min(n, 20)
     if isinstance(detector, GaussianDetector):
         # Ensure every training fold has >= 2 clips
         max_folds = min(max_folds, n)
@@ -409,8 +418,13 @@ def compute_oof_scores(detector, normal_mels: Iterable[np.ndarray]) -> np.ndarra
             sub_det.fit(tr_fold, _warn_clamp=False)
         else:
             sub_det.fit(tr_fold)
-        for idx in fold:
-            scores[idx] = float(sub_det.score(mel_list[idx]))
+        if hasattr(sub_det, "score_batch"):
+            fold_sc = sub_det.score_batch([mel_list[int(idx)] for idx in fold])
+            for local_i, idx in enumerate(fold):
+                scores[int(idx)] = float(fold_sc[local_i])
+        else:
+            for idx in fold:
+                scores[idx] = float(sub_det.score(mel_list[idx]))
     return scores
 
 
@@ -524,7 +538,20 @@ def compute_oof_chunk_scores(
             out_scores.append(d * d if detector.squared else d)
         return np.asarray(out_scores, dtype=np.float64)
 
-    max_folds = 5 if isinstance(detector, AutoencoderDetector) else min(n, 20)
+    is_neural = isinstance(detector, AutoencoderDetector) or bool(
+        getattr(detector, "is_neural_detector", False)
+    )
+    if getattr(detector, "is_neural_detector", False) and n <= 2:
+        v0 = mel_list[0].mean(axis=0).astype(np.float64)
+        v1 = mel_list[-1].mean(axis=0).astype(np.float64)
+        out_sc = [float(np.linalg.norm(cm.mean(axis=0).astype(np.float64) - v1)) for cm in chunk_lists[0]]
+        if n == 2:
+            out_sc.extend(
+                float(np.linalg.norm(cm.mean(axis=0).astype(np.float64) - v0)) for cm in chunk_lists[1]
+            )
+        return np.asarray(out_sc, dtype=np.float64)
+
+    max_folds = min(5, n) if is_neural else min(n, 20)
     if isinstance(detector, GaussianDetector):
         max_folds = min(max_folds, n)
 
@@ -539,9 +566,13 @@ def compute_oof_chunk_scores(
             sub_det.fit(tr_fold, _warn_clamp=False)
         else:
             sub_det.fit(tr_fold)
-        for idx in fold:
-            for cm in chunk_lists[int(idx)]:
-                chunk_scores.append(float(sub_det.score(cm)))
+        if hasattr(sub_det, "score_batch"):
+            fold_chunks = [cm for idx in fold for cm in chunk_lists[int(idx)]]
+            chunk_scores.extend(float(v) for v in sub_det.score_batch(fold_chunks))
+        else:
+            for idx in fold:
+                for cm in chunk_lists[int(idx)]:
+                    chunk_scores.append(float(sub_det.score(cm)))
     return np.asarray(chunk_scores, dtype=np.float64)
 
 
@@ -569,15 +600,25 @@ def calibrate_streaming_with_mode(
     if not (0.0 < quantile <= 1.0) or not np.isfinite(quantile):
         raise ValueError(f"quantile must be finite and in (0.0, 1.0], got {quantile}")
 
+    feat_fn = getattr(detector, "featurize_waveform", None)
+
+    def _featurize_chunk(ch_wav: np.ndarray) -> np.ndarray:
+        if feat_fn is not None:
+            return feat_fn(ch_wav, drop_speech_band=drop_speech_band)
+        return log_mel(ch_wav, drop_speech_band=drop_speech_band)
+
     if val_wavs is not None:
         if len(val_wavs) == 0:
             raise ValueError("val_wavs must contain at least 1 validation waveform")
         val_chunks = [
-            log_mel(ch, drop_speech_band=drop_speech_band)
+            _featurize_chunk(ch)
             for w in val_wavs
             for ch in slice_wav_chunks(w, window_s, hop_s, sr=sr)
         ]
-        scores = np.asarray([detector.score(cm) for cm in val_chunks], dtype=np.float64)
+        if hasattr(detector, "score_batch"):
+            scores = np.asarray(detector.score_batch(val_chunks), dtype=np.float64)
+        else:
+            scores = np.asarray([detector.score(cm) for cm in val_chunks], dtype=np.float64)
         mode = "heldout_chunk_conformal"
     else:
         if train_mels is None:
@@ -586,7 +627,7 @@ def calibrate_streaming_with_mode(
             if train_wavs is None:
                 raise ValueError("Provide train_wavs or precomputed train_chunk_mels for OOF chunk calibration")
             train_chunk_mels = [
-                [log_mel(ch, drop_speech_band=drop_speech_band) for ch in slice_wav_chunks(w, window_s, hop_s, sr=sr)]
+                [_featurize_chunk(ch) for ch in slice_wav_chunks(w, window_s, hop_s, sr=sr)]
                 for w in train_wavs
             ]
         scores = compute_oof_chunk_scores(detector, train_mels, train_chunk_mels)
@@ -709,6 +750,10 @@ def save_detector_bundle(
         for idx, (w, b) in enumerate(zip(detector.coefs_, detector.intercepts_)):
             arrays[f"coef_{idx}"] = np.asarray(w, dtype=np.float64)
             arrays[f"intercept_{idx}"] = np.asarray(b, dtype=np.float64)
+    elif getattr(detector, "name", None) == "spectral_convnext" and hasattr(detector, "export_bundle_state"):
+        extra_meta, extra_arrays = detector.export_bundle_state()
+        meta.update(extra_meta)
+        arrays.update(extra_arrays)
     else:
         raise TypeError(f"Unsupported detector type for safe serialization: {type(detector)!r}")
 
@@ -789,6 +834,10 @@ def load_detector_bundle(bundle_path: Path | str) -> Tuple[Any, Dict[str, Any]]:
             n_layers = int(meta["n_layers"])
             det.coefs_ = [np.asarray(archive[f"coef_{i}"], dtype=np.float64) for i in range(n_layers)]
             det.intercepts_ = [np.asarray(archive[f"intercept_{i}"], dtype=np.float64) for i in range(n_layers)]
+        elif det_name == "spectral_convnext":
+            from .spectral_convnext import MultiResSpectralConvNeXtDetector
+
+            det = MultiResSpectralConvNeXtDetector.from_bundle_state(meta, archive)
         else:
             raise ValueError(f"Unknown detector name in bundle: {det_name!r}")
 

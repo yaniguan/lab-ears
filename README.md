@@ -79,6 +79,22 @@ Even against regex rules that were previously tuned with `WLP/test` errors visib
 - **`BioProBench` (`PQA`, `1,200` protocols)**: Extracts `1,495` normalized spans across `720` quantitative protocols (`607` `Amount`, `356` `Temperature`, `419` `Time`, `113` `Speed`), with `0.8712` exact / `0.8775` overlap cross-extractor agreement against `demo/parse_protocol.py`.
 - **`BioPlanner` (`BioProt`, `8` full `protocols.io` SOPs)**: Extracts `107` spans across `8/8` protocols (`46` `Amount`, `20` `Temperature`, `34` `Time`, `7` `Speed`), with `0.8814` exact / `0.8898` overlap agreement.
 
+### 3. GPU Scientific Transformer + Constrained 17-State BIOES CRF (`protocol/neural_tagger.py`)
+
+For GPU-accelerated generalization to unseen wet-lab phrasing, `protocol/neural_tagger.py` (`scripts/train_wlp_gpu.py`) implements `TransformerBioesCrfTagger`:
+- **Pretrained Scientific Encoder + First-Piece Subword Pooling**: Pairs `allenai/scibert_scivocab_uncased` (configurable via `--encoder`) with truncation-free multi-line protocol windowing, first-piece subword gathering, and deterministic orthographic case/spacing/numeric-bucket embeddings (`mM` vs `mm`, `C`, `U`, `RT`).
+- **Constrained 17-State `BIOES` Linear-Chain CRF (`ConstrainedBioesCrf`)**: Computes exact log-semiring `forward_log_partition` and exact constrained Viterbi decoding enforcing legal `BIOES` start, transition, and end constraints, followed by exact character-offset span reconstruction and canonical `parse_quantities()` unit normalization under strict `WLP/train -> WLP/dev -> WLP/test` zero-leakage 3-seed evaluation (`0, 1, 2`).
+
+```bash
+python scripts/train_wlp_gpu.py \
+    --train data/WLP-Dataset/train \
+    --dev data/WLP-Dataset/dev \
+    --test data/WLP-Dataset/test \
+    --tune-on-dev \
+    --external-jsonl data/bioprobench/protocols.jsonl data/bioplanner_bioprot/protocols.jsonl \
+    --out results/wlp_neural_gpu.json
+```
+
 ## Machine Sounds (`acoustic/`)
 
 Instruments often sound wrong before they fail: a worn bearing grinds, an unbalanced rotor knocks, a pump stalls. `acoustic/` learns what normal sounds like for one machine and flags clips or live streaming windows that do not fit. It never sees an anomaly in training.
@@ -121,6 +137,21 @@ Streaming thresholds are calibrated via clip-grouped 20-fold out-of-fold conform
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | `valve` | `gaussian` | `oof_chunk_conformal` | `0.0100` | **`0.0133`** (`12 / 900`, `1.33x`) | `43.2` | `8.5 s` | `0.59 / 0.66 ms` | `0.5084` |
 | `valve` | `knn` | `oof_chunk_conformal` | `0.0100` | **`0.0078`** (`7 / 900`, `0.78x`) | `25.2` | `4.0 s` | `0.78 / 0.90 ms` | `0.5084` |
+
+### GPU Multi-Resolution Spectral ConvNeXt Masked-Patch Detector (`acoustic/spectral_convnext.py`)
+
+To preserve both impulsive `valve` transients (`15–30 ms`) and narrowband `fan` blade-pass harmonics under `[300, 3400] Hz` speech-band privacy excision and `source -> target` domain shift, `acoustic/spectral_convnext.py` (`scripts/train_dcase_gpu.py`) implements `MultiResSpectralConvNeXtDetector`:
+- **Privacy-Preserving Multi-Resolution Log-Mel + Spectral Flux Front-End (`multi_res_featurize`)**: Computes aligned `512`-, `1024`-, and `2048`-point Hann STFTs plus positive half-wave spectral flux while enforcing pre-STFT `[300, 3400] Hz` full-clip zeroing and per-resolution Hann-skirt (`2 * SR / n_fft`) filterbank exclusion inside `[[0, 255], [3464, 8000]] Hz`.
+- **Dual-Normalized 2D ConvNeXt Masked-Patch Autoencoder + Subspace Local Mahalanobis kNN**: Fuses per-clip temporal instance normalization and global spectral normalization inside a 2D depthwise-separable ConvNeXt masked-patch autoencoder, combining 4-fold complementary masked-patch top-decile frame reconstruction error with `LedoitWolf`-whitened subspace local Mahalanobis `kNN` (`oof_chunk_conformal` `window_s=2.0, hop_s=1.0`, `allow_pickle=False` `.npz` bundles, and `monitor_stream()` window-mismatch protection).
+
+```bash
+python scripts/train_dcase_gpu.py \
+    --data data/dcase2023 \
+    --machines fan valve bearing \
+    --seeds 0 1 2 \
+    --streaming-window-s 2.0 \
+    --out results/dcase2023_convnext_gpu.json
+```
 
 ### Cross-Modal Pipetting Cavitation & Stepper-Stall Interlock (`community_extensions/cross_modal_interlock.py`, Issue #37)
 
@@ -273,7 +304,8 @@ lab-ears/
 │   ├── monitor.py                # CLI/API emitting calibrated AudioEvent JSONL lines with window-mismatch guard
 │   ├── open_datasets.py          # Typed 2024-2026+ OpenSensoryDataset registry & WAV/JSONL loaders
 │   ├── record.py                 # Validated lab-ears/audio-event/v1 ledger schema
-│   └── requirements.txt          # numpy, scipy, scikit-learn, threadpoolctl, pytest
+│   ├── requirements.txt          # numpy, scipy, scikit-learn, threadpoolctl, pytest
+│   └── spectral_convnext.py      # Privacy-safe multi-res STFT + 2D ConvNeXt masked-patch + Mahalanobis kNN detector
 ├── community_extensions/
 │   └── cross_modal_interlock.py  # Voice-stripped cavitation/stall interlock & harmonic comb-valley speech rejection
 ├── demo/
@@ -286,18 +318,22 @@ lab-ears/
 │   └── README.md                 # Proof inventory & broadband speech false-halt characterization
 ├── protocol/
 │   ├── __init__.py               # Public sequence-labeling exports
-│   └── learned_tagger.py         # Zero-leakage PA-II linear-chain BIOES span tagger & external transfer runner
+│   ├── learned_tagger.py         # Zero-leakage PA-II linear-chain BIOES span tagger & external transfer runner
+│   └── neural_tagger.py          # Pretrained SciBERT + first-piece pooling + 17-state BIOES CRF tagger
 ├── results/
 │   ├── dcase2023_cpu.json        # Single-thread CPU DCASE 2023 offline & 2.0 s streaming evaluation
 │   └── wlp_learned_vs_rules.json # Per-split & pooled 622-protocol WLP + BioProBench/BioPlanner benchmark
 ├── scripts/
 │   ├── fetch_open_datasets.py    # On-demand MD5 + Zip-Slip-guarded open dataset downloader
+│   ├── train_dcase_gpu.py        # 3-seed GPU runner for MultiResSpectralConvNeXtDetector on DCASE 2023
+│   ├── train_wlp_gpu.py          # 3-seed zero-leakage GPU runner for TransformerBioesCrfTagger on WLP
 │   └── verify_lean_axioms.py     # Lean 4 lake build + #print axioms verifier
 ├── tests/
 │   ├── test_acoustic.py          # Unit tests for acoustic features, detectors, bundles & 2 s streaming FPR
 │   ├── test_autolab_wire.py      # Unit tests for fail-closed autolab-wire/v1 privacy gate & WARN defaults
 │   ├── test_community_extensions.py
 │   ├── test_learned_tagger.py    # Unit & benchmark-drift tests for LinearChainSpanTagger & committed JSONs
+│   ├── test_neural_tagger_and_convnext.py # Unit tests for 17-state BIOES CRF, multi-res speech zeroing & smoke runs
 │   ├── test_open_datasets_2026.py
 │   └── test_parse_protocol.py    # Offline unit tests for protocol span extraction & normalization
 ├── autolab_wire.py               # L2 autolab-wire/v1 node (protocol spans + fail-closed speech-band gate)

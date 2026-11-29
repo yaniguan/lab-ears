@@ -61,6 +61,7 @@ from .open_datasets import (
     write_acoustic_manifest_jsonl,
 )
 from .record import SCHEMA, AudioEvent, now_utc
+from .spectral_convnext import MultiResSpectralConvNeXtDetector, multi_res_featurize
 
 __all__ = [
     "BUNDLE_SCHEMA",
@@ -121,5 +122,7 @@ __all__ = [
     "write_acoustic_manifest_jsonl",
     "SCHEMA",
     "AudioEvent",
+    "MultiResSpectralConvNeXtDetector",
+    "multi_res_featurize",
     "now_utc",
 ]
