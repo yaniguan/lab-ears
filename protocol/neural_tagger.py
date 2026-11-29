@@ -381,14 +381,14 @@ if torch is not None:
                 raise ValueError("First timestep mask[:, 0] must be True for all batch elements")
 
             t_eff, s_eff, e_eff = self.masked_parameters()
+            t_eff_3d = t_eff.unsqueeze(0)  # (1, S_prev, S_curr)
             alpha = s_eff.unsqueeze(0) + emit[:, 0, :]  # (B, S)
 
             for t in range(1, T):
-                # (B, S_prev, 1) + (1, S_prev, S_curr) + (B, 1, S_curr) -> (B, S_prev, S_curr)
-                scores_t = alpha.unsqueeze(2) + t_eff.unsqueeze(0) + emit[:, t, :].unsqueeze(1)
+                # Broadcast (B, S_prev, 1) + (1, S_prev, S_curr) + (B, 1, S_curr) -> (B, S_prev, S_curr)
+                scores_t = alpha.unsqueeze(2) + t_eff_3d + emit[:, t, :].unsqueeze(1)
                 next_alpha = torch.logsumexp(scores_t, dim=1)
-                m_t = mask_bool[:, t].unsqueeze(1)
-                alpha = torch.where(m_t, next_alpha, alpha)
+                alpha = torch.where(mask_bool[:, t].unsqueeze(1), next_alpha, alpha)
 
             terminal = alpha + e_eff.unsqueeze(0)
             return torch.logsumexp(terminal, dim=1)
@@ -399,28 +399,28 @@ if torch is not None:
             tags: "torch.Tensor",
             mask: Optional["torch.Tensor"] = None,
         ) -> "torch.Tensor":
-            """Compute exact path score `S(x, tags)` under constrained BIOES parameters."""
+            """Compute exact path score `S(x, tags)` vectorized across batch and time."""
             B, T, _ = emissions.shape
             emit = emissions.float()
             if mask is None:
                 mask_bool = torch.ones((B, T), dtype=torch.bool, device=emit.device)
             else:
                 mask_bool = mask.to(dtype=torch.bool, device=emit.device)
+            mask_f = mask_bool.float()
             tags_l = tags.long()
 
             t_eff, s_eff, e_eff = self.masked_parameters()
+            emit_gold = torch.gather(emit, 2, tags_l.unsqueeze(-1)).squeeze(-1)  # (B, T)
+            score = s_eff[tags_l[:, 0]] + (emit_gold * mask_f).sum(dim=1)
+
+            if T > 1:
+                trans_steps = t_eff[tags_l[:, :-1], tags_l[:, 1:]]  # (B, T - 1)
+                score = score + (trans_steps * mask_f[:, 1:]).sum(dim=1)
+
             batch_idx = torch.arange(B, device=emit.device)
-            score = s_eff[tags_l[:, 0]] + emit[batch_idx, 0, tags_l[:, 0]]
-
-            for t in range(1, T):
-                m_f = mask_bool[:, t].float()
-                step_sc = t_eff[tags_l[:, t - 1], tags_l[:, t]] + emit[batch_idx, t, tags_l[:, t]]
-                score = score + step_sc * m_f
-
             lengths = mask_bool.long().sum(dim=1) - 1
             last_tags = tags_l[batch_idx, lengths]
-            score = score + e_eff[last_tags]
-            return score
+            return score + e_eff[last_tags]
 
         def neg_log_likelihood(
             self,
@@ -434,7 +434,6 @@ if torch is not None:
             """Compute mean sequence NLL (or softmax-margin CRF loss when margins > 0)."""
             emit = emissions.float()
             if fn_margin > 0.0 or fp_margin > 0.0:
-                B, T, S = emit.shape
                 tags_l = tags.long()
                 one_hot = torch.zeros_like(emit).scatter_(2, tags_l.unsqueeze(-1), 1.0)
                 wrong = 1.0 - one_hot
@@ -450,14 +449,14 @@ if torch is not None:
             gold_sc = self.sequence_score(emit, tags, mask=mask)
             return (log_z - gold_sc).mean()
 
-        @torch.no_grad()
+        @torch.inference_mode()
         def viterbi_decode(
             self,
             emissions: "torch.Tensor",
             mask: Optional["torch.Tensor"] = None,
         ) -> Tuple[List[List[int]], List[float]]:
-            """Exact batched constrained BIOES Viterbi decoding."""
-            B, T, _ = emissions.shape
+            """Exact batched constrained BIOES Viterbi decoding with vectorized backtracking."""
+            B, T, S = emissions.shape
             emit = emissions.float()
             if mask is None:
                 mask_bool = torch.ones((B, T), dtype=torch.bool, device=emit.device)
@@ -465,35 +464,34 @@ if torch is not None:
                 mask_bool = mask.to(dtype=torch.bool, device=emit.device)
 
             t_eff, s_eff, e_eff = self.masked_parameters()
+            t_eff_3d = t_eff.unsqueeze(0)  # (1, S_prev, S_curr)
             dp = s_eff.unsqueeze(0) + emit[:, 0, :]  # (B, S)
-            backpointers: List["torch.Tensor"] = []
 
-            for t in range(1, T):
-                scores_t = dp.unsqueeze(2) + t_eff.unsqueeze(0)  # (B, S_prev, S_curr)
-                best_sc, best_prev = scores_t.max(dim=1)  # (B, S_curr)
-                next_dp = best_sc + emit[:, t, :]
-                m_t = mask_bool[:, t].unsqueeze(1)
-                dp = torch.where(m_t, next_dp, dp)
-                backpointers.append(best_prev)
+            if T > 1:
+                bp = torch.empty((T - 1, B, S), dtype=torch.long, device=emit.device)
+                id_states = torch.arange(S, dtype=torch.long, device=emit.device).unsqueeze(0).expand(B, S)
+                for t in range(1, T):
+                    scores_t = dp.unsqueeze(2) + t_eff_3d  # (B, S_prev, S_curr)
+                    best_sc, best_prev = scores_t.max(dim=1)  # (B, S_curr)
+                    next_dp = best_sc + emit[:, t, :]
+                    m_t = mask_bool[:, t].unsqueeze(1)
+                    dp = torch.where(m_t, next_dp, dp)
+                    # Identity map on masked tail steps keeps cur == best_last until t == L_b - 1
+                    bp[t - 1] = torch.where(m_t, best_prev, id_states)
 
             terminal = dp + e_eff.unsqueeze(0)
-            best_total, best_last = terminal.max(dim=1)  # (B,)
-            lengths = mask_bool.long().sum(dim=1).cpu().tolist()
-            bp_cpu = [bp.cpu() for bp in backpointers]
-            best_last_cpu = best_last.cpu().tolist()
-            best_total_cpu = best_total.cpu().tolist()
+            best_total, cur = terminal.max(dim=1)  # (B,)
 
-            paths: List[List[int]] = []
-            for b in range(B):
-                L_b = int(lengths[b])
-                seq = [0] * L_b
-                cur = int(best_last_cpu[b])
-                seq[L_b - 1] = cur
-                # For padded positions t >= L_b, dp was frozen so backpointers after L_b-1 are unused
-                for t in range(L_b - 1, 0, -1):
-                    cur = int(bp_cpu[t - 1][b, cur].item())
-                    seq[t - 1] = cur
-                paths.append(seq)
+            paths_tensor = torch.empty((B, T), dtype=torch.long, device=emit.device)
+            for t in range(T - 1, 0, -1):
+                paths_tensor[:, t] = cur
+                cur = torch.gather(bp[t - 1], 1, cur.unsqueeze(1)).squeeze(1)
+            paths_tensor[:, 0] = cur
+
+            lengths = mask_bool.long().sum(dim=1).cpu().tolist()
+            paths_all = paths_tensor.cpu().tolist()
+            best_total_cpu = best_total.cpu().tolist()
+            paths = [row[: int(L_b)] for row, L_b in zip(paths_all, lengths)]
             return paths, [float(v) for v in best_total_cpu]
 
 
@@ -589,9 +587,11 @@ class TransformerBioesCrfTagger:
         aux_ce_weight: float = 0.10,
         max_words_per_chunk: int = 160,
         max_subwords: int = 448,
+        eval_batch_size: Optional[int] = None,
         seed: int = 0,
         device: Optional[str] = None,
         local_files_only: bool = False,
+        compile_model: bool = False,
     ) -> None:
         if torch is None:
             raise ImportError("PyTorch is required to instantiate TransformerBioesCrfTagger")
@@ -607,6 +607,7 @@ class TransformerBioesCrfTagger:
         self.weight_decay = float(weight_decay)
         self.epochs = int(epochs)
         self.batch_size = int(batch_size)
+        self.eval_batch_size = int(eval_batch_size) if eval_batch_size is not None else max(int(batch_size) * 2, 32)
         self.dropout = float(dropout)
         self.fn_margin = float(fn_margin)
         self.fp_margin = float(fp_margin)
@@ -615,6 +616,7 @@ class TransformerBioesCrfTagger:
         self.max_subwords = int(max_subwords)
         self.seed = int(seed)
         self.local_files_only = bool(local_files_only)
+        self.compile_model = bool(compile_model)
 
         if device is None:
             self.device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -709,6 +711,12 @@ class TransformerBioesCrfTagger:
             labels=self.labels,
             dropout=self.dropout,
         ).to(self.device)
+        self._compiled_emissions_fn_: Any = None
+        if self.compile_model and hasattr(torch, "compile"):
+            try:
+                self._compiled_emissions_fn_ = torch.compile(self.model_.compute_emissions, dynamic=True)
+            except Exception:
+                self._compiled_emissions_fn_ = None
 
     def _encode_word_span(self, word: str) -> List[int]:
         assert self.tokenizer_ is not None
@@ -823,45 +831,48 @@ class TransformerBioesCrfTagger:
         _flush_buffer()
         return chunks
 
-    def _collate_chunks(self, batch: Sequence[_EncodedChunk]) -> Dict[str, "torch.Tensor"]:
+    def _collate_chunks(
+        self,
+        batch: Sequence[_EncodedChunk],
+        *,
+        fixed_max_subwords: Optional[int] = None,
+    ) -> Dict[str, "torch.Tensor"]:
+        """Dynamically pad mini-batch to batch-max subword and word length with single H2D transfer."""
         assert self.tokenizer_ is not None
         pad_id = int(getattr(self.tokenizer_, "pad_token_id", 0) or 0)
         B = len(batch)
-        max_sw = max(len(c.input_ids) for c in batch)
+        max_sw = int(fixed_max_subwords) if fixed_max_subwords is not None else max(len(c.input_ids) for c in batch)
         max_w = max(len(c.toks) for c in batch)
 
-        input_ids = torch.full((B, max_sw), pad_id, dtype=torch.long, device=self.device)
-        attn_mask = torch.zeros((B, max_sw), dtype=torch.long, device=self.device)
-        first_pos = torch.zeros((B, max_w), dtype=torch.long, device=self.device)
-        word_mask = torch.zeros((B, max_w), dtype=torch.bool, device=self.device)
-        ortho = torch.zeros((B, max_w, ORTHO_DIM), dtype=torch.float32, device=self.device)
+        input_ids_cpu = torch.full((B, max_sw), pad_id, dtype=torch.long)
+        attn_mask_cpu = torch.zeros((B, max_sw), dtype=torch.long)
+        first_pos_cpu = torch.zeros((B, max_w), dtype=torch.long)
+        word_mask_cpu = torch.zeros((B, max_w), dtype=torch.bool)
+        ortho_cpu = torch.zeros((B, max_w, ORTHO_DIM), dtype=torch.float32)
         has_tags = batch[0].tags is not None
-        tags = torch.zeros((B, max_w), dtype=torch.long, device=self.device) if has_tags else None
+        tags_cpu = torch.zeros((B, max_w), dtype=torch.long) if has_tags else None
 
         for b, ch in enumerate(batch):
             sw_len = len(ch.input_ids)
             w_len = len(ch.toks)
-            input_ids[b, :sw_len] = torch.tensor(ch.input_ids, dtype=torch.long, device=self.device)
-            attn_mask[b, :sw_len] = 1
-            first_pos[b, :w_len] = torch.tensor(
-                ch.first_piece_positions, dtype=torch.long, device=self.device
-            )
-            word_mask[b, :w_len] = True
-            ortho[b, :w_len] = torch.tensor(
-                ch.ortho_features, dtype=torch.float32, device=self.device
-            )
-            if tags is not None and ch.tags is not None:
-                tags[b, :w_len] = torch.tensor(ch.tags, dtype=torch.long, device=self.device)
+            input_ids_cpu[b, :sw_len] = torch.tensor(ch.input_ids, dtype=torch.long)
+            attn_mask_cpu[b, :sw_len] = 1
+            first_pos_cpu[b, :w_len] = torch.tensor(ch.first_piece_positions, dtype=torch.long)
+            word_mask_cpu[b, :w_len] = True
+            ortho_cpu[b, :w_len] = torch.tensor(ch.ortho_features, dtype=torch.float32)
+            if tags_cpu is not None and ch.tags is not None:
+                tags_cpu[b, :w_len] = torch.tensor(ch.tags, dtype=torch.long)
 
+        dev = self.device
         out: Dict[str, "torch.Tensor"] = {
-            "input_ids": input_ids,
-            "attention_mask": attn_mask,
-            "first_piece_positions": first_pos,
-            "word_mask": word_mask,
-            "ortho_features": ortho,
+            "input_ids": input_ids_cpu.to(dev, non_blocking=True),
+            "attention_mask": attn_mask_cpu.to(dev, non_blocking=True),
+            "first_piece_positions": first_pos_cpu.to(dev, non_blocking=True),
+            "word_mask": word_mask_cpu.to(dev, non_blocking=True),
+            "ortho_features": ortho_cpu.to(dev, non_blocking=True),
         }
-        if tags is not None:
-            out["tags"] = tags
+        if tags_cpu is not None:
+            out["tags"] = tags_cpu.to(dev, non_blocking=True)
         return out
 
     def fit_documents(
@@ -893,6 +904,14 @@ class TransformerBioesCrfTagger:
         if not train_chunks:
             raise ValueError("No tokenized protocol chunks found in training documents")
 
+        dev_indexed_chunks: Optional[List[Tuple[int, _EncodedChunk]]] = None
+        if dev_documents is not None:
+            dev_indexed_chunks = [
+                (d_i, ch)
+                for d_i, (_, txt, _) in enumerate(dev_documents)
+                for ch in self._chunk_document(txt, gold_spans=None)
+            ]
+
         encoder_params = list(self.model_.encoder.parameters())
         encoder_param_ids = {id(p) for p in encoder_params}
         head_params = [p for p in self.model_.parameters() if id(p) not in encoder_param_ids]
@@ -919,6 +938,7 @@ class TransformerBioesCrfTagger:
 
         use_bf16 = self.device.startswith("cuda") and torch.cuda.is_bf16_supported()
         amp_dtype = torch.bfloat16 if use_bf16 else torch.float32
+        emit_fn = self._compiled_emissions_fn_ if self._compiled_emissions_fn_ is not None else self.model_.compute_emissions
 
         best_state: Optional[Dict[str, "torch.Tensor"]] = None
         best_key = (-1.0, -1.0)
@@ -928,13 +948,21 @@ class TransformerBioesCrfTagger:
         for epoch in range(1, self.epochs + 1):
             t_ep = time.perf_counter()
             self.model_.train()
-            order = list(range(len(train_chunks)))
-            rng.shuffle(order)
+            # Noisy length-bucketed mini-batches minimize [PAD] tokens while preserving stochastic SGD
+            jittered = sorted(
+                range(len(train_chunks)),
+                key=lambda idx: len(train_chunks[idx].input_ids) + rng.uniform(-6.0, 6.0),
+            )
+            mini_batches = [
+                jittered[s_i : s_i + self.batch_size]
+                for s_i in range(0, len(jittered), self.batch_size)
+            ]
+            rng.shuffle(mini_batches)
             ep_loss = 0.0
             n_batches = 0
 
-            for start_i in range(0, len(order), self.batch_size):
-                batch_chunks = [train_chunks[idx] for idx in order[start_i : start_i + self.batch_size]]
+            for mb_idxs in mini_batches:
+                batch_chunks = [train_chunks[idx] for idx in mb_idxs]
                 batch = self._collate_chunks(batch_chunks)
                 optimizer.zero_grad(set_to_none=True)
 
@@ -943,7 +971,7 @@ class TransformerBioesCrfTagger:
                     dtype=amp_dtype,
                     enabled=use_bf16,
                 ):
-                    emissions = self.model_.compute_emissions(
+                    emissions = emit_fn(
                         batch["input_ids"],
                         batch["attention_mask"],
                         batch["first_piece_positions"],
@@ -983,8 +1011,9 @@ class TransformerBioesCrfTagger:
                 "epoch_s": round(time.perf_counter() - t_ep, 2),
             }
 
-            if dev_documents is not None:
-                dev_pairs = [(self.find_spans(txt), gold) for _, txt, gold in dev_documents]
+            if dev_documents is not None and dev_indexed_chunks is not None:
+                dev_preds = self._decode_indexed_chunks(len(dev_documents), dev_indexed_chunks)
+                dev_pairs = [(pred, gold) for pred, (_, _, gold) in zip(dev_preds, dev_documents)]
                 _, dev_micro = _compute_corpus_metrics(self.labels, dev_pairs)
                 f1_ex = float(dev_micro["F1_exact"])
                 f1_ov = float(dev_micro["F1_overlap"])
@@ -1031,30 +1060,138 @@ class TransformerBioesCrfTagger:
             )
         return self.fit_documents(train_docs, dev_documents=dev_docs, source_tag=train_resolved)
 
-    @torch.no_grad() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
+    @torch.inference_mode() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
+    def _decode_indexed_chunks(
+        self,
+        n_docs: int,
+        indexed_chunks: Sequence[Tuple[int, _EncodedChunk]],
+        *,
+        sort_by_length: bool = True,
+        batch_size: Optional[int] = None,
+        fixed_max_subwords: Optional[int] = None,
+    ) -> List[Set[Tuple[str, int, int]]]:
+        """Decode `(doc_idx, chunk)` items with dynamic batch-max subword padding."""
+        assert self.model_ is not None
+        self.model_.eval()
+        doc_spans: List[Set[Tuple[str, int, int]]] = [set() for _ in range(n_docs)]
+        if not indexed_chunks:
+            return doc_spans
+
+        if sort_by_length:
+            # Canonical subword-length + token-ID ordering guarantees permutation invariance across batch orders
+            ordered = sorted(indexed_chunks, key=lambda item: (len(item[1].input_ids), item[1].input_ids))
+        else:
+            ordered = list(indexed_chunks)
+
+        eff_bs = int(batch_size) if batch_size is not None else self.eval_batch_size
+        emit_fn = self._compiled_emissions_fn_ if self._compiled_emissions_fn_ is not None else self.model_.compute_emissions
+        use_bf16 = self.device.startswith("cuda") and torch.cuda.is_bf16_supported()
+        amp_dtype = torch.bfloat16 if use_bf16 else torch.float32
+
+        for start_i in range(0, len(ordered), eff_bs):
+            sub = ordered[start_i : start_i + eff_bs]
+            sub_chunks = [ch for _, ch in sub]
+            batch = self._collate_chunks(sub_chunks, fixed_max_subwords=fixed_max_subwords)
+            with torch.autocast(
+                device_type="cuda" if self.device.startswith("cuda") else "cpu",
+                dtype=amp_dtype,
+                enabled=use_bf16,
+            ):
+                emissions = emit_fn(
+                    batch["input_ids"],
+                    batch["attention_mask"],
+                    batch["first_piece_positions"],
+                    batch["ortho_features"],
+                )
+            paths, _ = self.model_.crf.viterbi_decode(emissions.float(), mask=batch["word_mask"])
+            for (doc_idx, ch), tag_ids in zip(sub, paths):
+                doc_spans[doc_idx] |= bioes_ids_to_spans(ch.toks, tag_ids, self.states_)
+        return doc_spans
+
+    @torch.inference_mode() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
+    def find_spans_batch(
+        self,
+        texts: Sequence[str],
+        *,
+        sort_by_length: bool = True,
+        batch_size: Optional[int] = None,
+    ) -> List[Set[Tuple[str, int, int]]]:
+        """Predict exact `(label, start_char, end_char)` spans across a batch of protocol texts."""
+        if not self.is_fitted or self.model_ is None:
+            raise RuntimeError("TransformerBioesCrfTagger must be fit() before calling find_spans_batch()")
+        if not texts:
+            return []
+        indexed: List[Tuple[int, _EncodedChunk]] = [
+            (doc_idx, ch)
+            for doc_idx, txt in enumerate(texts)
+            for ch in self._chunk_document(txt, gold_spans=None)
+        ]
+        return self._decode_indexed_chunks(
+            len(texts),
+            indexed,
+            sort_by_length=sort_by_length,
+            batch_size=batch_size,
+        )
+
+    @torch.inference_mode() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
     def find_spans(self, text: str) -> Set[Tuple[str, int, int]]:
         """Predict exact `(label, start_char, end_char)` spans on free-form protocol text."""
         if not self.is_fitted or self.model_ is None:
             raise RuntimeError("TransformerBioesCrfTagger must be fit() before calling find_spans()")
-        self.model_.eval()
         chunks = self._chunk_document(text, gold_spans=None)
         if not chunks:
             return set()
+        indexed = [(0, ch) for ch in chunks]
+        return self._decode_indexed_chunks(1, indexed, sort_by_length=False, batch_size=self.eval_batch_size)[0]
 
-        spans: Set[Tuple[str, int, int]] = set()
-        for start_i in range(0, len(chunks), self.batch_size):
-            sub = chunks[start_i : start_i + self.batch_size]
-            batch = self._collate_chunks(sub)
-            emissions = self.model_.compute_emissions(
-                batch["input_ids"],
-                batch["attention_mask"],
-                batch["first_piece_positions"],
-                batch["ortho_features"],
+    def benchmark_inference_throughput(self, texts: Sequence[str]) -> Dict[str, Any]:
+        """Benchmark single-doc fixed-length padding vs length-sorted dynamic-padded batch inference."""
+        if not self.is_fitted or self.model_ is None:
+            raise RuntimeError("TransformerBioesCrfTagger must be fit() before benchmarking")
+        sample = list(texts)
+        if not sample:
+            raise ValueError("texts must be non-empty")
+
+        # Warmup
+        _ = self.find_spans_batch(sample[: min(4, len(sample))])
+        if self.device.startswith("cuda") and torch.cuda.is_available():
+            torch.cuda.synchronize()
+
+        # Baseline: per-document fixed max_subwords padding
+        t_base0 = time.perf_counter()
+        base_preds: List[Set[Tuple[str, int, int]]] = []
+        for txt in sample:
+            chs = [(0, ch) for ch in self._chunk_document(txt, gold_spans=None)]
+            base_preds.append(
+                self._decode_indexed_chunks(
+                    1,
+                    chs,
+                    sort_by_length=False,
+                    batch_size=self.batch_size,
+                    fixed_max_subwords=self.max_subwords,
+                )[0]
             )
-            paths, _ = self.model_.crf.viterbi_decode(emissions, mask=batch["word_mask"])
-            for ch, tag_ids in zip(sub, paths):
-                spans |= bioes_ids_to_spans(ch.toks, tag_ids, self.states_)
-        return spans
+        if self.device.startswith("cuda") and torch.cuda.is_available():
+            torch.cuda.synchronize()
+        base_s = max(1e-9, time.perf_counter() - t_base0)
+
+        # Squeezed: length-sorted dynamic batch-max subword padding
+        t_opt0 = time.perf_counter()
+        opt_preds = self.find_spans_batch(sample)
+        if self.device.startswith("cuda") and torch.cuda.is_available():
+            torch.cuda.synchronize()
+        opt_s = max(1e-9, time.perf_counter() - t_opt0)
+
+        exact_doc_agreement = sum(1 for a, b in zip(base_preds, opt_preds) if a == b) / float(len(sample))
+        return {
+            "n_protocols": len(sample),
+            "fixed_pad_single_doc_s": round(base_s, 4),
+            "dynamic_pad_batched_s": round(opt_s, 4),
+            "fixed_pad_docs_per_s": round(len(sample) / base_s, 2),
+            "dynamic_pad_docs_per_s": round(len(sample) / opt_s, 2),
+            "speedup_dynamic_vs_fixed_x": round(base_s / opt_s, 2),
+            "exact_span_agreement_rate": round(exact_doc_agreement, 6),
+        }
 
     def parse_quantities(self, text: str) -> List[ParsedQuantity]:
         """Predict spans via constrained BIOES Viterbi and normalize into canonical Auto-Lab units."""
@@ -1084,10 +1221,10 @@ class TransformerBioesCrfTagger:
             )
 
         sha_overlap = sum(1 for _, txt, _ in docs if _doc_sha256(txt) in self.train_doc_sha256s_)
+        preds = self.find_spans_batch([txt for _, txt, _ in docs])
         all_pairs = []
         unseen_sha_pairs = []
-        for _, txt, gold in docs:
-            pred = self.find_spans(txt)
+        for pred, (_, txt, gold) in zip(preds, docs):
             all_pairs.append((pred, gold))
             if _doc_sha256(txt) not in self.train_doc_sha256s_:
                 unseen_sha_pairs.append((pred, gold))
@@ -1116,6 +1253,7 @@ class TransformerBioesCrfTagger:
             weight_decay=self.weight_decay,
             epochs=self.epochs,
             batch_size=self.batch_size,
+            eval_batch_size=self.eval_batch_size,
             dropout=self.dropout,
             fn_margin=self.fn_margin,
             fp_margin=self.fp_margin,
@@ -1125,6 +1263,7 @@ class TransformerBioesCrfTagger:
             seed=self.seed if seed is None else int(seed),
             device=self.device,
             local_files_only=self.local_files_only,
+            compile_model=self.compile_model,
         )
         kw.update(overrides)
         return TransformerBioesCrfTagger(**kw)

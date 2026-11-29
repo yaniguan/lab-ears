@@ -43,6 +43,9 @@ from acoustic.evaluate import _validate_machine_dirs, metrics as dcase_metrics  
 from acoustic.features import SR, load_wav, slice_wav_chunks  # noqa: E402
 from acoustic.spectral_convnext import (  # noqa: E402
     MultiResSpectralConvNeXtDetector,
+    batched_multi_res_featurize,
+    benchmark_multires_featurize_throughput,
+    load_or_compute_multires_features,
     multi_res_featurize,
 )
 
@@ -239,13 +242,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--streaming-window-s", type=float, default=2.0)
     ap.add_argument("--streaming-hop-s", type=float, default=1.0)
     ap.add_argument("--quantile", type=float, default=0.99)
-    ap.add_argument("--workers", type=int, default=8, help="Parallel CPU threads for WAV/STFT preprocessing")
+    ap.add_argument("--workers", type=int, default=8, help="Parallel CPU threads for WAV loading")
+    ap.add_argument("--featurize-batch-size", type=int, default=128, help="Batch size for batched torch.stft")
+    ap.add_argument("--cache-dir", type=Path, default=None, help="Optional disk cache dir for .npz features")
+    ap.add_argument("--no-feature-cache", action="store_true", help="Disable .npz disk feature caching")
+    ap.add_argument("--compile", action="store_true", help="Enable torch.compile on ConvNeXt autoencoder")
     ap.add_argument("--device", default=None)
     ap.add_argument("--smoke", action="store_true", help="Fast end-to-end verification pass")
     ap.add_argument("--out", type=Path, default=Path("results/dcase2023_convnext_gpu.json"))
     args = ap.parse_args(argv)
 
     import torch
+
+    omp_env = os.environ.get("OMP_NUM_THREADS")
+    if omp_env and omp_env.isdigit():
+        torch.set_num_threads(max(1, int(omp_env)))
 
     t_wall_start = time.perf_counter()
     if torch.cuda.is_available():
@@ -258,10 +269,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             tmp_ctx = tempfile.TemporaryDirectory()
             data_root = _create_synthetic_dcase_fixture(Path(tmp_ctx.name), args.machines)
 
+        eff_device = args.device if args.device is not None else ("cuda" if torch.cuda.is_available() else "cpu")
+        if args.no_feature_cache:
+            eff_cache_dir: Optional[Path] = None
+        elif args.cache_dir is not None:
+            eff_cache_dir = args.cache_dir
+        elif args.smoke:
+            eff_cache_dir = data_root / ".multires_cache_smoke"
+        else:
+            eff_cache_dir = data_root / ".multires_cache_v1"
+
         modes = {"keep": [False], "drop": [True], "both": [False, True]}[args.speech_band]
         seeds = [args.seeds[0]] if args.smoke else list(args.seeds)
         epochs = min(args.epochs, 2) if args.smoke else int(args.epochs)
         batch_size = min(args.batch_size, 16) if args.smoke else int(args.batch_size)
+        feat_bs = min(args.featurize_batch_size, 32) if args.smoke else int(args.featurize_batch_size)
         max_patches = 256 if args.smoke else 6000
 
         # Preload waveforms once per machine
@@ -275,53 +297,95 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 te_w = list(pool.map(load_wav, te_p))
                 machine_wavs[m] = (tr_p, tr_w, te_p, te_w)
 
+        # Benchmark sequential single-clip STFT vs batched torch.stft + disk feature cache
+        first_m = args.machines[0]
+        bench_wavs = machine_wavs[first_m][3] if len(machine_wavs[first_m][3]) >= 8 else machine_wavs[first_m][1]
+        bench_sub = bench_wavs[: min(128 if not args.smoke else 8, len(bench_wavs))]
+        frontend_bench = benchmark_multires_featurize_throughput(
+            bench_sub,
+            drop_speech_band=True,
+            batch_size=feat_bs,
+            device=eff_device,
+            cache_dir=eff_cache_dir,
+        )
+
         all_seed_rows: List[Dict[str, Any]] = []
-        used_device = "cpu"
+        used_device = eff_device
 
         for drop_speech in modes:
-            # Precompute privacy-safe multi-resolution features once per (machine, drop_speech)
+            # Extract or load privacy-safe multi-resolution features ONCE per (machine, drop_speech) across all 3 seeds
             precomp: Dict[str, Dict[str, Any]] = {}
-            with ThreadPoolExecutor(max_workers=max(1, int(args.workers))) as pool:
-                for m in args.machines:
-                    tr_p, tr_w, te_p, te_w = machine_wavs[m]
-                    t_f = time.perf_counter()
-                    tr_feats = list(pool.map(lambda w: multi_res_featurize(w, drop_speech), tr_w))
-                    te_feats = list(pool.map(lambda w: multi_res_featurize(w, drop_speech), te_w))
-                    feat_s = round(time.perf_counter() - t_f, 2)
+            for m in args.machines:
+                tr_p, tr_w, te_p, te_w = machine_wavs[m]
+                t_f = time.perf_counter()
+                tr_feats, tr_hit, _ = load_or_compute_multires_features(
+                    tr_w,
+                    drop_speech_band=drop_speech,
+                    batch_size=feat_bs,
+                    device=eff_device,
+                    cache_dir=eff_cache_dir,
+                    cache_tag=f"{m}_train",
+                    paths=tr_p,
+                )
+                te_feats, te_hit, _ = load_or_compute_multires_features(
+                    te_w,
+                    drop_speech_band=drop_speech,
+                    batch_size=feat_bs,
+                    device=eff_device,
+                    cache_dir=eff_cache_dir,
+                    cache_tag=f"{m}_test",
+                    paths=te_p,
+                )
+                feat_s = round(time.perf_counter() - t_f, 3)
 
-                    tr_chunks: Optional[List[List[np.ndarray]]] = None
-                    te_chunks: Optional[List[List[np.ndarray]]] = None
-                    if drop_speech and args.streaming_window_s is not None and args.streaming_window_s > 0:
-                        win_s, hop_s = float(args.streaming_window_s), float(args.streaming_hop_s)
-                        tr_chunks = list(
-                            pool.map(
-                                lambda w: [
-                                    multi_res_featurize(ch, drop_speech)
-                                    for ch in slice_wav_chunks(w, win_s, hop_s, sr=SR)
-                                ],
-                                tr_w,
-                            )
-                        )
-                        te_chunks = list(
-                            pool.map(
-                                lambda w: [
-                                    multi_res_featurize(ch, drop_speech)
-                                    for ch in slice_wav_chunks(w, win_s, hop_s, sr=SR)
-                                ],
-                                te_w,
-                            )
-                        )
-                    precomp[m] = {
-                        "tr_paths": tr_p,
-                        "tr_wavs": tr_w,
-                        "te_paths": te_p,
-                        "te_wavs": te_w,
-                        "tr_feats": tr_feats,
-                        "te_feats": te_feats,
-                        "feat_s": feat_s,
-                        "tr_chunks": tr_chunks,
-                        "te_chunks": te_chunks,
-                    }
+                tr_chunks: Optional[List[List[np.ndarray]]] = None
+                te_chunks: Optional[List[List[np.ndarray]]] = None
+                if drop_speech and args.streaming_window_s is not None and args.streaming_window_s > 0:
+                    win_s, hop_s = float(args.streaming_window_s), float(args.streaming_hop_s)
+                    tr_raw_slices = [slice_wav_chunks(w, win_s, hop_s, sr=SR) for w in tr_w]
+                    tr_flat_wavs = [ch for sl in tr_raw_slices for ch in sl]
+                    tr_flat_feats, _, _ = load_or_compute_multires_features(
+                        tr_flat_wavs,
+                        drop_speech_band=drop_speech,
+                        batch_size=max(feat_bs, 256),
+                        device=eff_device,
+                        cache_dir=eff_cache_dir,
+                        cache_tag=f"{m}_tr_chunks_{win_s:.2f}_{hop_s:.2f}",
+                    )
+                    tr_chunks = []
+                    cur = 0
+                    for sl in tr_raw_slices:
+                        tr_chunks.append(tr_flat_feats[cur : cur + len(sl)])
+                        cur += len(sl)
+
+                    te_raw_slices = [slice_wav_chunks(w, win_s, hop_s, sr=SR) for w in te_w]
+                    te_flat_wavs = [ch for sl in te_raw_slices for ch in sl]
+                    te_flat_feats, _, _ = load_or_compute_multires_features(
+                        te_flat_wavs,
+                        drop_speech_band=drop_speech,
+                        batch_size=max(feat_bs, 256),
+                        device=eff_device,
+                        cache_dir=eff_cache_dir,
+                        cache_tag=f"{m}_te_chunks_{win_s:.2f}_{hop_s:.2f}",
+                    )
+                    te_chunks = []
+                    cur = 0
+                    for sl in te_raw_slices:
+                        te_chunks.append(te_flat_feats[cur : cur + len(sl)])
+                        cur += len(sl)
+
+                precomp[m] = {
+                    "tr_paths": tr_p,
+                    "tr_wavs": tr_w,
+                    "te_paths": te_p,
+                    "te_wavs": te_w,
+                    "tr_feats": tr_feats,
+                    "te_feats": te_feats,
+                    "feat_s": feat_s,
+                    "feature_cache_hit": bool(tr_hit and te_hit),
+                    "tr_chunks": tr_chunks,
+                    "te_chunks": te_chunks,
+                }
 
             for sd in seeds:
                 for m in args.machines:
@@ -334,6 +398,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         max_patches=max_patches,
                         seed=sd,
                         device=args.device,
+                        compile_model=args.compile,
                     )
                     used_device = det.device
                     t0 = time.perf_counter()
@@ -346,7 +411,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     lat_ms: List[float] = []
                     for w in pm["te_wavs"][: min(25, len(pm["te_wavs"]))]:
                         t_l = time.perf_counter()
-                        det.score(multi_res_featurize(w, drop_speech))
+                        det.score(batched_multi_res_featurize([w], drop_speech, device=used_device)[0])
                         lat_ms.append(1000.0 * (time.perf_counter() - t_l))
 
                     row: Dict[str, Any] = {
@@ -362,6 +427,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "n_test": len(pm["te_paths"]),
                         "fit_s": fit_s,
                         "feature_s_all_clips": pm["feat_s"],
+                        "feature_cache_hit": pm["feature_cache_hit"],
                         "latency_ms_median": round(float(np.median(lat_ms)), 2),
                         "latency_ms_p95": round(float(np.percentile(lat_ms, 95)), 2),
                     }
@@ -485,16 +551,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "device": used_device,
                 "gpu_name": gpu_name,
                 "cpu": platform.processor() or platform.machine(),
+                "omp_num_threads": torch.get_num_threads(),
                 "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
                 "wall_time_s": round(time.perf_counter() - t_wall_start, 2),
                 "peak_vram_mb": peak_vram_mb,
             },
+            "frontend_throughput_benchmark": frontend_bench,
             "hyperparameters": {
                 "stft_windows": [512, 1024, 2048],
                 "hop_samples": 512,
                 "convnext_dims": [32, 64, 96],
                 "mask_ratio": 0.35,
-                "subspace_dim": 64,
+                "subspace_dim": 96,
                 "knn_k": 3,
                 "pooling": args.pooling,
                 "seeds": seeds,

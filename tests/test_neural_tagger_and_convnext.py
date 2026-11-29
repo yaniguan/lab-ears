@@ -465,3 +465,176 @@ def test_gpu_training_scripts_smoke_end_to_end(tmp_path: Path) -> None:
     assert len(dcase_payload["summary"]) == 2
     drop_rows = [r for r in dcase_payload["seed_rows"] if r["drop_speech_band"] is True]
     assert all(r["calibration_mode"] == "oof_chunk_conformal" for r in drop_rows)
+    assert "frontend_throughput_benchmark" in dcase_payload
+    assert "inference_throughput_benchmark" in wlp_payload
+
+
+# --- 5. Round 02 kernel parity, speech-band privacy (< 1e-4), disk cache & batch-order invariance ---
+def test_batched_multires_featurize_parity_privacy_and_disk_cache(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    from acoustic.spectral_convnext import (
+        batched_multi_res_featurize,
+        benchmark_multires_featurize_throughput,
+        load_multires_feature_cache,
+        load_or_compute_multires_features,
+        save_multires_feature_cache,
+    )
+
+    rng = np.random.default_rng(202602)
+    # Mixed clip durations (1.5s, 2.0s, 2.0s, 3.25s) exercise length-grouped batched torch.stft
+    clips = [
+        _synth_machine_clip(rng, anomaly=False, seconds=1.5),
+        _synth_machine_clip(rng, anomaly=True, seconds=2.0),
+        _synth_machine_clip(rng, anomaly=False, seconds=2.0),
+        _synth_machine_clip(rng, anomaly=True, seconds=3.25),
+    ]
+
+    for drop_speech, expected_dim in ((False, FULLBAND_FEAT_DIM), (True, PRIVACY_FEAT_DIM)):
+        ref_list = [multi_res_featurize(w, drop_speech_band=drop_speech) for w in clips]
+        bat_list = batched_multi_res_featurize(
+            clips,
+            drop_speech_band=drop_speech,
+            batch_size=2,
+            device="cpu",
+        )
+        assert len(bat_list) == len(ref_list)
+        for ref_arr, bat_arr in zip(ref_list, bat_list):
+            assert bat_arr.shape == ref_arr.shape
+            assert bat_arr.shape[1] == expected_dim
+            assert float(np.max(np.abs(bat_arr - ref_arr))) < 1e-4
+
+    # Tensor return mode parity on uniform 2D waveform tensor
+    uniform_2d = torch.stack([torch.from_numpy(clips[1]), torch.from_numpy(clips[2])], dim=0)
+    bat_tensors = batched_multi_res_featurize(
+        uniform_2d,
+        drop_speech_band=True,
+        device="cpu",
+        return_tensors=True,
+    )
+    assert len(bat_tensors) == 2
+    assert isinstance(bat_tensors[0], torch.Tensor)
+    assert float(np.max(np.abs(bat_tensors[0].numpy() - multi_res_featurize(clips[1], True)))) < 1e-4
+
+    # Strict speech-band privacy invariance (< 1e-4) across batched clips with [330, 3320] Hz speech
+    clips_with_speech = [w + _inband_speech_distractor(w.size) for w in clips]
+    clean_drop = batched_multi_res_featurize(clips, drop_speech_band=True, batch_size=2, device="cpu")
+    noisy_drop = batched_multi_res_featurize(
+        clips_with_speech, drop_speech_band=True, batch_size=2, device="cpu"
+    )
+    for c_feat, s_feat in zip(clean_drop, noisy_drop):
+        assert np.allclose(c_feat, s_feat, atol=1e-4)
+        assert float(np.mean(np.abs(c_feat - s_feat))) < 1e-5
+
+    # Disk feature cache (.npz allow_pickle=False and .pt weights_only=True) round-trip
+    npz_cache = save_multires_feature_cache(tmp_path / "feats.npz", clean_drop)
+    pt_cache = save_multires_feature_cache(tmp_path / "feats.pt", clean_drop)
+    for loaded in (load_multires_feature_cache(npz_cache), load_multires_feature_cache(pt_cache)):
+        assert len(loaded) == len(clean_drop)
+        for orig, got in zip(clean_drop, loaded):
+            assert np.array_equal(orig, got)
+
+    cache_dir = tmp_path / "cache_store"
+    f_miss, hit1, _ = load_or_compute_multires_features(
+        clips[1:3], drop_speech_band=True, cache_dir=cache_dir, cache_tag="unit"
+    )
+    f_hit, hit2, _ = load_or_compute_multires_features(
+        clips[1:3], drop_speech_band=True, cache_dir=cache_dir, cache_tag="unit"
+    )
+    assert hit1 is False and hit2 is True
+    assert all(np.array_equal(a, b) for a, b in zip(f_miss, f_hit))
+
+    bench = benchmark_multires_featurize_throughput(
+        clips[1:3], drop_speech_band=True, batch_size=2, device="cpu", cache_dir=cache_dir
+    )
+    assert bench["max_abs_diff_vs_reference"] < 1e-4
+    assert bench["disk_cache_hit"] is True
+
+
+def test_dynamic_padded_tagger_batch_order_and_length_invariance(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    from protocol.neural_tagger import ConstrainedBioesCrf, TransformerBioesCrfTagger
+
+    # Verify vectorized Viterbi handles single-token T=1 and mixed-length (B=4, T=7) batches identically
+    torch.manual_seed(19)
+    crf = ConstrainedBioesCrf(labels=CORE_LABELS)
+    with torch.no_grad():
+        crf.transitions.normal_(0.0, 0.6)
+        crf.start_scores.normal_(0.0, 0.4)
+        crf.end_scores.normal_(0.0, 0.4)
+    emit_t1 = torch.randn(3, 1, 17)
+    paths_t1, sc_t1 = crf.viterbi_decode(emit_t1)
+    for b in range(3):
+        rp, rs = viterbi_decode_reference(
+            emit_t1[b].tolist(),
+            crf.transitions.detach().tolist(),
+            crf.start_scores.detach().tolist(),
+            crf.end_scores.detach().tolist(),
+            labels=CORE_LABELS,
+        )
+        assert paths_t1[b] == rp
+        assert sc_t1[b] == pytest.approx(rs, abs=1e-4)
+
+    train_dir = tmp_path / "train"
+    train_docs = [
+        (
+            "Add 200 µL lysis buffer, incubate at 37 °C for 15 min, and spin at 12,000 x g.",
+            [("Amount", "200 µL"), ("Temperature", "37 °C"), ("Time", "15 min"), ("Speed", "12,000 x g")],
+        ),
+        (
+            "Transfer 50 uL supernatant, heat at 95 °C for 5 min, then centrifuge at 3000 rpm.",
+            [("Amount", "50 uL"), ("Temperature", "95 °C"), ("Time", "5 min"), ("Speed", "3000 rpm")],
+        ),
+    ]
+    for i, (txt, sps) in enumerate(train_docs):
+        _write_brat_pair(train_dir, f"tr_{i}", txt, sps)
+
+    tagger = TransformerBioesCrfTagger(
+        encoder_name_or_path=TINY_OFFLINE_ENCODER,
+        encoder_lr=2.0e-3,
+        head_lr=5.0e-3,
+        epochs=10,
+        batch_size=2,
+        eval_batch_size=2,
+        max_subwords=256,
+        seed=3,
+        device="cpu",
+    ).fit(train_dir)
+
+    # Verify _collate_chunks pads strictly to mini-batch max subword length (< max_subwords=256)
+    short_chunks = tagger._chunk_document("Add 10 uL water.")
+    med_chunks = tagger._chunk_document(
+        "Transfer 50 uL sample, incubate at 37 °C for 15 min, then centrifuge at 3000 rpm."
+    )
+    collated = tagger._collate_chunks([short_chunks[0], med_chunks[0]])
+    expected_max_sw = max(len(short_chunks[0].input_ids), len(med_chunks[0].input_ids))
+    assert int(collated["input_ids"].shape[1]) == expected_max_sw
+    assert expected_max_sw < tagger.max_subwords
+
+    # Verify batch-order & padding-length invariance across diverse document lengths
+    eval_texts = [
+        "Add 10 uL water.",
+        "Incubate at 37 °C for 20 min and spin at 12,000 x g.",
+        (
+            "Step 1: Add 200 µL lysis buffer and mix gently for 2 min.\n"
+            "Step 2: Incubate at 65 °C for 30 min in a thermal cycler.\n"
+            "Step 3: Cool at 4 °C for 5 min and centrifuge at 14,000 x g for 10 min."
+        ),
+        "Transfer 50 uL supernatant and heat at 95 °C for 5 min.",
+        "Dispense 5 mL wash buffer, vortex for 30 s, and spin at 3000 rpm.",
+    ]
+
+    single_preds = [tagger.find_spans(t) for t in eval_texts]
+    batch_fwd = tagger.find_spans_batch(eval_texts, batch_size=2)
+    assert batch_fwd == single_preds
+
+    # Reversed and permuted batch orders must yield identical per-document span sets
+    perm = [3, 0, 4, 1, 2]
+    perm_texts = [eval_texts[i] for i in perm]
+    perm_sorted = tagger.find_spans_batch(perm_texts, sort_by_length=True, batch_size=2)
+    perm_unsorted = tagger.find_spans_batch(perm_texts, sort_by_length=False, batch_size=2)
+    for out_i, src_i in enumerate(perm):
+        assert perm_sorted[out_i] == single_preds[src_i]
+        assert perm_unsorted[out_i] == single_preds[src_i]
+
+    bench = tagger.benchmark_inference_throughput(eval_texts)
+    assert bench["exact_span_agreement_rate"] == pytest.approx(1.0)

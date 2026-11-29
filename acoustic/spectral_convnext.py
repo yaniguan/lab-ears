@@ -27,7 +27,11 @@ Implements `MultiResSpectralConvNeXtDetector` for `lab-ears` (`Layer L2`):
 
 from __future__ import annotations
 
+import hashlib
 import math
+import os
+import time
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -142,6 +146,9 @@ def _build_branch_filterbank(
 
 
 _CACHE_BANK: Dict[Tuple[int, int, bool, bool], Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+_TORCH_CACHE_BANK: Dict[Tuple[int, int, bool, bool, str], Tuple[Any, Any, Any]] = {}
+_TORCH_NOTCH_CACHE: Dict[Tuple[int, int, str], Any] = {}
+MULTIRES_CACHE_VERSION = "multires_stft_512_1024_2048_v1"
 
 
 def _get_cached_bank(
@@ -163,6 +170,41 @@ def _get_cached_bank(
     win = np.hanning(n_fft).astype(np.float32)
     _CACHE_BANK[key] = (fb, valid_bins, win)
     return fb, valid_bins, win
+
+
+def _get_cached_torch_bank(
+    n_fft: int,
+    sr: int,
+    drop_speech_band: bool,
+    narrowband_low: bool,
+    device: "torch.device",
+) -> Tuple["torch.Tensor", "torch.Tensor", "torch.Tensor"]:
+    dev_key = str(device)
+    key = (int(n_fft), int(sr), bool(drop_speech_band), bool(narrowband_low), dev_key)
+    cached = _TORCH_CACHE_BANK.get(key)
+    if cached is not None:
+        return cached
+    fb_np, valid_np, win_np = _get_cached_bank(n_fft, sr, drop_speech_band, narrowband_low)
+    fb_t = torch.from_numpy(np.ascontiguousarray(fb_np.T, dtype=np.float64)).to(device)
+    invalid_t = torch.from_numpy(np.ascontiguousarray(~valid_np, dtype=bool)).to(device)
+    win_t = torch.from_numpy(np.ascontiguousarray(win_np, dtype=np.float64)).to(device)
+    _TORCH_CACHE_BANK[key] = (fb_t, invalid_t, win_t)
+    return fb_t, invalid_t, win_t
+
+
+def _get_cached_torch_notch_mask(
+    n_samples: int,
+    sr: int,
+    device: "torch.device",
+) -> "torch.Tensor":
+    key = (int(n_samples), int(sr), str(device))
+    cached = _TORCH_NOTCH_CACHE.get(key)
+    if cached is not None:
+        return cached
+    clip_freqs = torch.fft.rfftfreq(int(n_samples), d=1.0 / float(sr), device=device, dtype=torch.float64)
+    notch = (clip_freqs >= SPEECH_BAND_HZ[0]) & (clip_freqs <= SPEECH_BAND_HZ[1])
+    _TORCH_NOTCH_CACHE[key] = notch
+    return notch
 
 
 def multi_res_featurize(
@@ -238,6 +280,392 @@ def multi_res_featurize(
 
     stacked = np.concatenate([mel_512, mel_1024, mel_2048, flux_512], axis=1)
     return np.ascontiguousarray(stacked, dtype=np.float32)
+
+
+def _batched_stft_group(
+    x_group: "torch.Tensor",
+    *,
+    drop_speech_band: bool,
+    sr: int,
+    pad_end: bool,
+    dev: "torch.device",
+) -> "torch.Tensor":
+    """Vectorized multi-resolution STFT + Hann-skirt speech excision on uniform-length `(B, N)`."""
+    B_g, N = int(x_group.shape[0]), int(x_group.shape[1])
+    x_cur = x_group.to(device=dev, dtype=torch.float32)
+
+    if drop_speech_band:
+        # Stage 1: Exact vectorized pre-STFT full-clip spectral notch [300.0, 3400.0] Hz in float64
+        clip_spec = torch.fft.rfft(x_cur.to(torch.float64), dim=1)
+        notch_mask = _get_cached_torch_notch_mask(N, sr, dev)
+        clip_spec = clip_spec.masked_fill(notch_mask.unsqueeze(0), 0.0)
+        x_cur = torch.fft.irfft(clip_spec, n=N, dim=1).to(torch.float32)
+
+    if N < N_FFT:
+        pad_r = N_FFT - N
+    elif pad_end:
+        rem = (N - N_FFT) % HOP
+        pad_r = (HOP - rem) if rem != 0 else 0
+    else:
+        pad_r = 0
+
+    x_base = (
+        F_nn.pad(x_cur, (0, pad_r), mode="constant", value=0.0).to(torch.float64)
+        if pad_r > 0
+        else x_cur.to(torch.float64)
+    )
+    L_base = int(x_base.shape[1])
+    n_frames = (L_base - N_FFT) // HOP + 1
+    len_1024 = (n_frames - 1) * HOP + 1024
+    x_1024 = x_base[:, :len_1024]
+
+    # 1) 1024-pt Hann STFT: (B_g, 513, n_frames) -> (B_g, n_frames, 513)
+    fb_1024_t, inv_1024, win_1024 = _get_cached_torch_bank(1024, sr, drop_speech_band, False, dev)
+    stft_1024 = torch.stft(
+        x_1024,
+        n_fft=1024,
+        hop_length=HOP,
+        win_length=1024,
+        window=win_1024,
+        center=False,
+        return_complex=True,
+    )
+    spec_1024 = (stft_1024.real.square() + stft_1024.imag.square()).transpose(1, 2)
+    if drop_speech_band:
+        spec_1024 = spec_1024.masked_fill(inv_1024.view(1, 1, -1), 0.0)
+    mel_1024 = 10.0 * torch.log10(torch.matmul(spec_1024, fb_1024_t) + 1e-10)
+
+    # 2) 512-pt Hann STFT with peak over two 256-hop sub-windows per 512-hop frame
+    fb_512_t, inv_512, win_512 = _get_cached_torch_bank(512, sr, drop_speech_band, False, dev)
+    len_512 = n_frames * HOP + 256
+    x_512 = x_base[:, :len_512]
+    stft_512 = torch.stft(
+        x_512,
+        n_fft=512,
+        hop_length=256,
+        win_length=512,
+        window=win_512,
+        center=False,
+        return_complex=True,
+    )  # (B_g, 257, 2 * n_frames)
+    pow_512 = (stft_512.real.square() + stft_512.imag.square()).view(B_g, 257, n_frames, 2)
+    spec_512 = pow_512.max(dim=3).values.transpose(1, 2)
+    if drop_speech_band:
+        spec_512 = spec_512.masked_fill(inv_512.view(1, 1, -1), 0.0)
+    mel_512 = 10.0 * torch.log10(torch.matmul(spec_512, fb_512_t) + 1e-10)
+
+    # 3) 2048-pt Hann STFT with (512, 512) zero-padding and narrowband sub-255 Hz bank
+    fb_2048_t, inv_2048, win_2048 = _get_cached_torch_bank(2048, sr, drop_speech_band, True, dev)
+    x_pad_2048 = F_nn.pad(x_base, (512, 512), mode="constant", value=0.0)
+    len_2048 = (n_frames - 1) * HOP + 2048
+    stft_2048 = torch.stft(
+        x_pad_2048[:, :len_2048],
+        n_fft=2048,
+        hop_length=HOP,
+        win_length=2048,
+        window=win_2048,
+        center=False,
+        return_complex=True,
+    )
+    spec_2048 = (stft_2048.real.square() + stft_2048.imag.square()).transpose(1, 2)
+    if drop_speech_band:
+        spec_2048 = spec_2048.masked_fill(inv_2048.view(1, 1, -1), 0.0)
+    mel_2048 = 10.0 * torch.log10(torch.matmul(spec_2048, fb_2048_t) + 1e-10)
+
+    # 4) Positive half-wave rectified spectral flux on fine 512-pt scale in float64 before float32 cast
+    flux_512 = torch.zeros_like(mel_512)
+    if n_frames > 1:
+        flux_512[:, 1:, :] = torch.clamp_min(mel_512[:, 1:, :] - mel_512[:, :-1, :], 0.0)
+
+    return torch.cat([mel_512, mel_1024, mel_2048, flux_512], dim=2).to(torch.float32).contiguous()
+
+
+def batched_multi_res_featurize(
+    wavs: Sequence[Any] | np.ndarray | "torch.Tensor",
+    drop_speech_band: bool = True,
+    *,
+    sr: int = SR,
+    pad_end: bool = True,
+    batch_size: int = 128,
+    device: Optional[str] = None,
+    return_tensors: bool = False,
+) -> List[Any]:
+    """Batched PyTorch `torch.stft` multi-resolution (`512, 1024, 2048`) front-end.
+
+    Vectorizes the `float64` pre-STFT `[300, 3400] Hz` notch, all three Hann-windowed STFTs,
+    per-resolution Hann-skirt speech-band bin zeroing, mel-filterbank matrix multiplications,
+    and positive spectral flux across `batch_size` clips simultaneously on CUDA cuFFT or
+    multi-core CPU SIMD, preserving `< 1e-4` numerical parity and speech-band invariance with
+    single-clip `multi_res_featurize`.
+    """
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+
+    if isinstance(wavs, np.ndarray):
+        if wavs.ndim != 2:
+            raise ValueError(f"Expected 2D (B, N) waveform batch array, got shape {wavs.shape}")
+        wav_items: List[Any] = [wavs[i] for i in range(wavs.shape[0])]
+    elif torch is not None and isinstance(wavs, torch.Tensor):
+        if wavs.ndim != 2:
+            raise ValueError(f"Expected 2D (B, N) waveform batch tensor, got shape {tuple(wavs.shape)}")
+        wav_items = [wavs[i] for i in range(wavs.shape[0])]
+    else:
+        wav_items = list(wavs)
+
+    if not wav_items:
+        return []
+
+    if torch is None:
+        return [
+            multi_res_featurize(np.asarray(w, dtype=np.float32), drop_speech_band, sr=sr, pad_end=pad_end)
+            for w in wav_items
+        ]
+
+    eff_dev_str = device if device is not None else ("cuda" if torch.cuda.is_available() else "cpu")
+    dev = torch.device(eff_dev_str)
+
+    # Validate waveforms and group by exact sample length so pre-STFT FFT notch has zero length distortion
+    by_length: Dict[int, List[Tuple[int, "torch.Tensor"]]] = {}
+    for idx, w in enumerate(wav_items):
+        if isinstance(w, torch.Tensor):
+            t_w = w.detach().to(dtype=torch.float32)
+            if t_w.ndim != 1:
+                raise ValueError(f"Expected 1D mono waveform at index {idx}, got shape {tuple(t_w.shape)}")
+            if t_w.numel() == 0:
+                raise ValueError(f"Cannot compute batched_multi_res_featurize on empty waveform at index {idx}")
+            if not bool(torch.isfinite(t_w).all()):
+                raise ValueError(f"Waveform at index {idx} contains NaN or Inf")
+        else:
+            arr = np.asarray(w, dtype=np.float32)
+            if arr.ndim != 1:
+                raise ValueError(f"Expected 1D mono waveform at index {idx}, got shape {arr.shape}")
+            if arr.size == 0:
+                raise ValueError(f"Cannot compute batched_multi_res_featurize on empty waveform at index {idx}")
+            if not np.isfinite(arr).all():
+                raise ValueError(f"Waveform at index {idx} contains NaN or Inf")
+            t_w = torch.from_numpy(np.ascontiguousarray(arr, dtype=np.float32))
+        by_length.setdefault(int(t_w.numel()), []).append((idx, t_w))
+
+    results: List[Any] = [None] * len(wav_items)
+    with torch.inference_mode():
+        for _, group in by_length.items():
+            for s_i in range(0, len(group), batch_size):
+                sub = group[s_i : s_i + batch_size]
+                x_batch = torch.stack([item[1] for item in sub], dim=0)
+                feats_b = _batched_stft_group(
+                    x_batch,
+                    drop_speech_band=drop_speech_band,
+                    sr=sr,
+                    pad_end=pad_end,
+                    dev=dev,
+                )
+                if return_tensors:
+                    for local_i, (orig_idx, _) in enumerate(sub):
+                        results[orig_idx] = feats_b[local_i].clone()
+                else:
+                    feats_np = feats_b.cpu().numpy()
+                    for local_i, (orig_idx, _) in enumerate(sub):
+                        results[orig_idx] = np.ascontiguousarray(feats_np[local_i], dtype=np.float32)
+    return results
+
+
+def _waveform_digest_list(wavs: Sequence[np.ndarray], paths: Optional[Sequence[Path]] = None) -> str:
+    """Compute fast deterministic SHA-256 content digest across clip metadata and head/tail samples."""
+    h = hashlib.sha256()
+    h.update(f"n={len(wavs)}|".encode("utf-8"))
+    for idx, w in enumerate(wavs):
+        arr = np.asarray(w, dtype=np.float32)
+        name = paths[idx].name if paths is not None and idx < len(paths) else f"clip_{idx}"
+        h.update(f"{name}:{arr.shape[0]}:".encode("utf-8"))
+        if arr.size <= 512:
+            h.update(arr.tobytes())
+        else:
+            h.update(arr[:256].tobytes())
+            h.update(arr[arr.size // 2 : arr.size // 2 + 128].tobytes())
+            h.update(arr[-256:].tobytes())
+    return h.hexdigest()[:24]
+
+
+def save_multires_feature_cache(cache_path: Path | str, features: Sequence[np.ndarray]) -> Path:
+    """Persist variable-length 2D feature matrices via `allow_pickle=False` `.npz` (or `.pt`)."""
+    p = Path(cache_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    feat_list = [np.ascontiguousarray(f, dtype=np.float32) for f in features]
+    offsets = np.zeros(len(feat_list) + 1, dtype=np.int64)
+    for idx, f in enumerate(feat_list):
+        offsets[idx + 1] = offsets[idx] + int(f.shape[0])
+    flat = (
+        np.concatenate(feat_list, axis=0)
+        if feat_list
+        else np.zeros((0, PRIVACY_FEAT_DIM), dtype=np.float32)
+    )
+    tmp_p = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    if p.suffix == ".pt":
+        if torch is None:
+            raise ImportError("PyTorch is required to save .pt feature caches")
+        torch.save({"flat": torch.from_numpy(flat), "offsets": torch.from_numpy(offsets)}, tmp_p)
+        os.replace(tmp_p, p)
+        return p
+    with open(tmp_p, "wb") as fh:
+        np.savez(fh, flat=flat, offsets=offsets)
+    os.replace(tmp_p, p)
+    return p
+
+
+def load_multires_feature_cache(cache_path: Path | str) -> List[np.ndarray]:
+    """Load cached 2D feature matrices saved by `save_multires_feature_cache` (`allow_pickle=False`)."""
+    p = Path(cache_path)
+    if p.suffix == ".pt":
+        if torch is None:
+            raise ImportError("PyTorch is required to load .pt feature caches")
+        payload = torch.load(p, map_location="cpu", weights_only=True)
+        flat = payload["flat"].numpy().astype(np.float32, copy=False)
+        offsets = payload["offsets"].numpy().astype(np.int64, copy=False)
+    else:
+        with np.load(p, allow_pickle=False) as arc:
+            flat = np.asarray(arc["flat"], dtype=np.float32)
+            offsets = np.asarray(arc["offsets"], dtype=np.int64)
+    return [
+        np.ascontiguousarray(flat[int(offsets[i]) : int(offsets[i + 1])], dtype=np.float32)
+        for i in range(len(offsets) - 1)
+    ]
+
+
+def load_or_compute_multires_features(
+    wavs: Sequence[np.ndarray],
+    *,
+    drop_speech_band: bool = True,
+    sr: int = SR,
+    pad_end: bool = True,
+    batch_size: int = 128,
+    device: Optional[str] = None,
+    cache_dir: Optional[Path | str] = None,
+    cache_tag: str = "clips",
+    paths: Optional[Sequence[Path]] = None,
+    cache_ext: str = ".npz",
+) -> Tuple[List[np.ndarray], bool, float]:
+    """Load cached multi-resolution features from disk or compute once via `batched_multi_res_featurize`.
+
+    Returns:
+        `(features_list, cache_hit, elapsed_seconds)`
+    """
+    t0 = time.perf_counter()
+    if cache_dir is None:
+        feats = batched_multi_res_featurize(
+            wavs,
+            drop_speech_band=drop_speech_band,
+            sr=sr,
+            pad_end=pad_end,
+            batch_size=batch_size,
+            device=device,
+        )
+        return feats, False, time.perf_counter() - t0
+
+    ext = cache_ext if cache_ext.startswith(".") else f".{cache_ext}"
+    digest = _waveform_digest_list(wavs, paths=paths)
+    fname = (
+        f"{MULTIRES_CACHE_VERSION}_{cache_tag}_sr{sr}_drop{int(bool(drop_speech_band))}"
+        f"_pad{int(bool(pad_end))}_{digest}{ext}"
+    )
+    c_path = Path(cache_dir) / fname
+    if c_path.is_file():
+        try:
+            feats = load_multires_feature_cache(c_path)
+            if len(feats) == len(wavs):
+                return feats, True, time.perf_counter() - t0
+        except Exception:
+            pass
+
+    feats = batched_multi_res_featurize(
+        wavs,
+        drop_speech_band=drop_speech_band,
+        sr=sr,
+        pad_end=pad_end,
+        batch_size=batch_size,
+        device=device,
+    )
+    save_multires_feature_cache(c_path, feats)
+    return feats, False, time.perf_counter() - t0
+
+
+def benchmark_multires_featurize_throughput(
+    wavs: Sequence[np.ndarray],
+    *,
+    drop_speech_band: bool = True,
+    batch_size: int = 128,
+    device: Optional[str] = None,
+    cache_dir: Optional[Path | str] = None,
+) -> Dict[str, Any]:
+    """Benchmark clips/sec speedup and numerical parity of `batched_multi_res_featurize` vs sequential."""
+    if not wavs:
+        raise ValueError("wavs must contain at least 1 waveform to benchmark")
+
+    # Warm up filterbanks and FFT plans
+    _ = multi_res_featurize(wavs[0], drop_speech_band=drop_speech_band)
+    _ = batched_multi_res_featurize(
+        wavs[: min(4, len(wavs))],
+        drop_speech_band=drop_speech_band,
+        batch_size=batch_size,
+        device=device,
+    )
+    if torch is not None and (device or "").startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+    t_seq0 = time.perf_counter()
+    ref_feats = [multi_res_featurize(w, drop_speech_band=drop_speech_band) for w in wavs]
+    seq_s = max(1e-9, time.perf_counter() - t_seq0)
+
+    t_bat0 = time.perf_counter()
+    bat_feats = batched_multi_res_featurize(
+        wavs,
+        drop_speech_band=drop_speech_band,
+        batch_size=batch_size,
+        device=device,
+    )
+    if torch is not None and (device or "").startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.synchronize()
+    bat_s = max(1e-9, time.perf_counter() - t_bat0)
+
+    max_diff = max(float(np.max(np.abs(a - b))) for a, b in zip(ref_feats, bat_feats))
+    n_clips = len(wavs)
+    seq_cps = n_clips / seq_s
+    bat_cps = n_clips / bat_s
+
+    out: Dict[str, Any] = {
+        "n_clips": n_clips,
+        "drop_speech_band": bool(drop_speech_band),
+        "device": device if device is not None else ("cuda" if (torch is not None and torch.cuda.is_available()) else "cpu"),
+        "sequential_s": round(seq_s, 4),
+        "batched_torch_stft_s": round(bat_s, 4),
+        "sequential_clips_per_s": round(seq_cps, 2),
+        "batched_torch_stft_clips_per_s": round(bat_cps, 2),
+        "speedup_batched_vs_sequential_x": round(bat_cps / max(seq_cps, 1e-9), 2),
+        "max_abs_diff_vs_reference": float(f"{max_diff:.3e}"),
+    }
+
+    if cache_dir is not None:
+        _, _, _ = load_or_compute_multires_features(
+            wavs,
+            drop_speech_band=drop_speech_band,
+            batch_size=batch_size,
+            device=device,
+            cache_dir=cache_dir,
+            cache_tag="bench",
+        )
+        _, hit, hit_s = load_or_compute_multires_features(
+            wavs,
+            drop_speech_band=drop_speech_band,
+            batch_size=batch_size,
+            device=device,
+            cache_dir=cache_dir,
+            cache_tag="bench",
+        )
+        cache_cps = n_clips / max(1e-9, hit_s)
+        out["disk_cache_hit"] = bool(hit)
+        out["disk_cache_s"] = round(hit_s, 4)
+        out["disk_cache_clips_per_s"] = round(cache_cps, 2)
+        out["speedup_disk_cache_vs_sequential_x"] = round(cache_cps / max(seq_cps, 1e-9), 2)
+    return out
 
 
 def _unpack_to_4channel(arr: np.ndarray) -> np.ndarray:
@@ -317,20 +745,19 @@ if torch is not None:
             self.eps = float(eps)
 
         def forward(self, x: "torch.Tensor") -> "torch.Tensor":
-            mu = x.mean(dim=1, keepdim=True)
-            var = (x - mu).pow(2).mean(dim=1, keepdim=True)
-            x_hat = (x - mu) / torch.sqrt(var + self.eps)
-            return x_hat * self.weight.view(1, -1, 1, 1) + self.bias.view(1, -1, 1, 1)
+            x_nhwc = x.permute(0, 2, 3, 1)
+            normed = F_nn.layer_norm(x_nhwc, (x_nhwc.shape[-1],), self.weight, self.bias, self.eps)
+            return normed.permute(0, 3, 1, 2)
 
 
     class _SpectralConvNeXtBlock2d(nn.Module):
-        """2D Depthwise-Separable Spectral-Temporal ConvNeXt block with layer-scale residual."""
+        """2D Depthwise-Separable Spectral-Temporal ConvNeXt block with fused NHWC MLP."""
 
         def __init__(
             self,
             dim: int,
             *,
-            kernel_size: Tuple[int, int] = (5, 7),
+            kernel_size: Tuple[int, int] = (5, 5),
             mlp_ratio: int = 3,
             layer_scale_init: float = 1e-2,
         ) -> None:
@@ -346,12 +773,12 @@ if torch is not None:
 
         def forward(self, x: "torch.Tensor") -> "torch.Tensor":
             residual = x
-            h = self.dwconv(x)
-            h = self.norm(h)
-            h = self.pwconv1(h)
-            h = self.act(h)
-            h = self.pwconv2(h)
-            return residual + self.gamma.view(1, -1, 1, 1) * h
+            h = self.dwconv(x).permute(0, 2, 3, 1)
+            h = F_nn.layer_norm(h, (h.shape[-1],), self.norm.weight, self.norm.bias, self.norm.eps)
+            h = F_nn.linear(h, self.pwconv1.weight.squeeze(-1).squeeze(-1), self.pwconv1.bias)
+            h = F_nn.gelu(h)
+            h = F_nn.linear(h, self.pwconv2.weight.squeeze(-1).squeeze(-1), self.pwconv2.bias)
+            return residual + (h * self.gamma).permute(0, 3, 1, 2)
 
 
     class SpectralConvNeXtAutoencoder(nn.Module):
@@ -372,12 +799,12 @@ if torch is not None:
             self.mask_token = nn.Parameter(torch.zeros(1, in_channels, 1, 1))
 
             self.stem = nn.Sequential(
-                nn.Conv2d(in_channels, c0, kernel_size=3, padding=1),
+                nn.Conv2d(in_channels, c0, kernel_size=2, stride=2),
                 _ChannelLayerNorm2d(c0),
             )
             self.enc1 = nn.Sequential(
-                _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 7)),
-                _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 7)),
+                _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 5)),
+                _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 5)),
             )
             self.down1 = nn.Sequential(
                 _ChannelLayerNorm2d(c0),
@@ -392,15 +819,15 @@ if torch is not None:
                 nn.Conv2d(c1, c2, kernel_size=2, stride=2),
             )
             self.bottleneck = nn.Sequential(
-                _SpectralConvNeXtBlock2d(c2, kernel_size=(3, 5)),
-                _SpectralConvNeXtBlock2d(c2, kernel_size=(3, 5)),
+                _SpectralConvNeXtBlock2d(c2, kernel_size=(3, 3)),
+                _SpectralConvNeXtBlock2d(c2, kernel_size=(3, 3)),
             )
 
             self.up2 = nn.ConvTranspose2d(c2, c1, kernel_size=2, stride=2)
             self.dec2 = _SpectralConvNeXtBlock2d(c1, kernel_size=(5, 5))
             self.up1 = nn.ConvTranspose2d(c1, c0, kernel_size=2, stride=2)
-            self.dec1 = _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 7))
-            self.head = nn.Conv2d(c0, in_channels, kernel_size=1)
+            self.dec1 = _SpectralConvNeXtBlock2d(c0, kernel_size=(5, 5))
+            self.head = nn.ConvTranspose2d(c0, in_channels, kernel_size=2, stride=2)
 
         def encode_latent(self, x_dual: "torch.Tensor") -> Tuple["torch.Tensor", "torch.Tensor", "torch.Tensor"]:
             h0 = self.enc1(self.stem(x_dual))
@@ -415,9 +842,10 @@ if torch is not None:
         ) -> "torch.Tensor":
             u1 = self.dec2(self.up2(z))
             u0 = self.dec1(self.up1(u1))
-            if u0.shape[-2:] != target_hw:
-                u0 = F_nn.interpolate(u0, size=target_hw, mode="bilinear", align_corners=False)
-            return self.head(u0)
+            out = self.head(u0)
+            if out.shape[-2:] != target_hw:
+                out = F_nn.interpolate(out, size=target_hw, mode="bilinear", align_corners=False)
+            return out
 
         def forward(
             self,
@@ -459,6 +887,7 @@ class MultiResSpectralConvNeXtDetector:
         max_patches: int = 6000,
         seed: int = 0,
         device: Optional[str] = None,
+        compile_model: bool = False,
     ) -> None:
         if pooling not in ("mean", "p95", "max_window"):
             raise ValueError(f"Unsupported pooling={pooling!r}")
@@ -480,6 +909,7 @@ class MultiResSpectralConvNeXtDetector:
         self.hop_frames = int(hop_frames)
         self.max_patches = int(max_patches)
         self.seed = int(seed)
+        self.compile_model = bool(compile_model)
 
         if device is None:
             self.device = "cuda" if (torch is not None and torch.cuda.is_available()) else "cpu"
@@ -533,6 +963,7 @@ class MultiResSpectralConvNeXtDetector:
             max_patches=self.max_patches,
             seed=self.seed,
             device=self.device,
+            compile_model=self.compile_model,
         )
 
     def featurize_waveform(self, wav: np.ndarray, *, drop_speech_band: bool = True) -> np.ndarray:
@@ -596,7 +1027,7 @@ class MultiResSpectralConvNeXtDetector:
             masks.append(m_full)
         return torch.cat(masks, dim=0)  # (4, 1, F, T_pad)
 
-    @torch.no_grad() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
+    @torch.inference_mode() if torch is not None else (lambda fn: fn)  # type: ignore[misc]
     def _encode_and_recon_patches(
         self,
         patches_with_len: Sequence[Tuple[np.ndarray, int]],
@@ -605,11 +1036,14 @@ class MultiResSpectralConvNeXtDetector:
         if torch is None or self.net_ is None:
             raise RuntimeError("PyTorch SpectralConvNeXtAutoencoder is not initialized")
         self.net_.eval()
+        eval_net = getattr(self, "_compiled_net_", None) or self.net_
 
         # Group patches by padded temporal length T_pad (almost all have T_pad == 64)
         N = len(patches_with_len)
         recon_scores = np.zeros(N, dtype=np.float64)
         descriptors: List[Optional[np.ndarray]] = [None] * N
+        eval_bs = max(self.batch_size, 128)
+        q_pair = torch.tensor([0.50, 0.95], device=self.device, dtype=torch.float32)
 
         by_tpad: Dict[int, List[int]] = {}
         for idx, (w_p, _) in enumerate(patches_with_len):
@@ -619,41 +1053,63 @@ class MultiResSpectralConvNeXtDetector:
             F_bins = int(patches_with_len[idxs[0]][0].shape[1])
             comp_masks = self._make_complementary_patch_masks(F_bins, t_pad, self.device)  # (4, 1, F, T)
 
-            for start_i in range(0, len(idxs), self.batch_size):
-                sub_idxs = idxs[start_i : start_i + self.batch_size]
+            for start_i in range(0, len(idxs), eval_bs):
+                sub_idxs = idxs[start_i : start_i + eval_bs]
                 B = len(sub_idxs)
                 raw_batch = np.stack([patches_with_len[i][0] for i in sub_idxs], axis=0)  # (B, 4, F, T)
                 dual_batch = self._dual_normalize_batch(raw_batch)  # (B, 8, F, T)
                 x_t = torch.from_numpy(dual_batch).to(self.device)
 
                 # Unmasked latent pass for clean subspace representation
-                _, _, z_clean = self.net_.encode_latent(x_t)  # (B, C2, F/4, T/4)
+                _, _, z_clean = self.net_.encode_latent(x_t)  # (B, C2, F/8, T/8)
                 z_flat = z_clean.flatten(2)  # (B, C2, L_sp)
                 z_mu = z_flat.mean(dim=2)
                 z_sd = z_flat.std(dim=2, unbiased=False)
                 z_q90 = torch.quantile(z_flat, 0.90, dim=2)
-                lat_vec = torch.cat([z_mu, z_sd, z_q90], dim=1).cpu().numpy()  # (B, 3*C2)
+                lat_t = torch.cat([z_mu, z_sd, z_q90], dim=1)  # (B, 3*C2)
 
                 # 4-fold complementary masked-patch reconstruction in one batched pass
                 x_rep = x_t.unsqueeze(1).expand(B, 4, 8, F_bins, t_pad).reshape(B * 4, 8, F_bins, t_pad)
                 m_rep = comp_masks.unsqueeze(0).expand(B, 4, 1, F_bins, t_pad).reshape(
                     B * 4, 1, F_bins, t_pad
                 )
-                recon_rep, _ = self.net_(x_rep, patch_mask=m_rep)
+                recon_rep, _ = eval_net(x_rep, patch_mask=m_rep)
                 sq_err_rep = (recon_rep - x_rep).pow(2) * m_rep  # strictly masked cells only!
                 # Sum across the 4 disjoint masks -> exact out-of-context error at EVERY (c, f, t) cell
                 full_masked_err = sq_err_rep.view(B, 4, 8, F_bins, t_pad).sum(dim=1)  # (B, 8, F, T_pad)
-                frame_mse = full_masked_err.mean(dim=(1, 2)).cpu().numpy()  # (B, T_pad)
+                frame_mse_t = full_masked_err.mean(dim=(1, 2))  # (B, T_pad)
 
-                for local_b, orig_i in enumerate(sub_idxs):
-                    t_valid = max(1, int(patches_with_len[orig_i][1]))
-                    f_err = frame_mse[local_b, :t_valid]
-                    k_top = max(1, int(math.ceil(0.10 * len(f_err))))
-                    top_decile = float(np.partition(f_err, len(f_err) - k_top)[-k_top:].mean())
-                    recon_scores[orig_i] = top_decile
+                uniform_full = all(int(patches_with_len[i][1]) == t_pad for i in sub_idxs)
+                if uniform_full:
+                    k_top = max(1, int(math.ceil(0.10 * t_pad)))
+                    top_dec_np = torch.topk(frame_mse_t, k=k_top, dim=1).values.mean(dim=1).cpu().numpy()
+                    raw_flat = torch.from_numpy(raw_batch).to(self.device).reshape(B, 4 * F_bins, t_pad)
+                    s_mu = raw_flat.mean(dim=2)
+                    s_sd = raw_flat.std(dim=2, unbiased=False)
+                    s_qs = torch.quantile(raw_flat, q_pair, dim=2)
+                    s_p50, s_p95 = s_qs[0], s_qs[1]
+                    s_crest = s_p95 - s_p50
+                    desc_batch_np = (
+                        torch.cat([lat_t, s_mu, s_sd, s_p95, s_crest], dim=1)
+                        .to(torch.float32)
+                        .cpu()
+                        .numpy()
+                    )
+                    for local_b, orig_i in enumerate(sub_idxs):
+                        recon_scores[orig_i] = float(top_dec_np[local_b])
+                        descriptors[orig_i] = desc_batch_np[local_b]
+                else:
+                    frame_mse = frame_mse_t.cpu().numpy()
+                    lat_vec = lat_t.cpu().numpy()
+                    for local_b, orig_i in enumerate(sub_idxs):
+                        t_valid = max(1, int(patches_with_len[orig_i][1]))
+                        f_err = frame_mse[local_b, :t_valid]
+                        k_top = max(1, int(math.ceil(0.10 * len(f_err))))
+                        top_decile = float(np.partition(f_err, len(f_err) - k_top)[-k_top:].mean())
+                        recon_scores[orig_i] = top_decile
 
-                    stat_vec = _multiscale_statistical_summary(raw_batch[local_b, :, :, :t_valid])
-                    descriptors[orig_i] = np.concatenate([lat_vec[local_b], stat_vec]).astype(np.float32)
+                        stat_vec = _multiscale_statistical_summary(raw_batch[local_b, :, :, :t_valid])
+                        descriptors[orig_i] = np.concatenate([lat_vec[local_b], stat_vec]).astype(np.float32)
 
         desc_mat = np.stack([d for d in descriptors if d is not None], axis=0)
         return recon_scores, desc_mat
@@ -664,13 +1120,39 @@ class MultiResSpectralConvNeXtDetector:
         *,
         drop_speech_band: bool = True,
     ) -> "MultiResSpectralConvNeXtDetector":
-        """Featurize normal waveforms with `multi_res_featurize` and fit the detector."""
-        feats = [multi_res_featurize(w, drop_speech_band=drop_speech_band) for w in wavs]
+        """Featurize normal waveforms with `batched_multi_res_featurize` and fit the detector."""
+        wav_list = list(wavs)
+        feats = batched_multi_res_featurize(
+            wav_list,
+            drop_speech_band=drop_speech_band,
+            device=self.device,
+        )
         return self.fit(feats)
 
     def score_waveform(self, wav: np.ndarray, *, drop_speech_band: bool = True) -> float:
         """Featurize one waveform and return its scalar anomaly score."""
         return self.score(self.featurize_waveform(wav, drop_speech_band=drop_speech_band))
+
+    def score_waveforms(
+        self,
+        wavs: Sequence[np.ndarray],
+        *,
+        drop_speech_band: bool = True,
+    ) -> List[float]:
+        """Batched multi-resolution featurization + batched ConvNeXt scoring."""
+        if not wavs:
+            return []
+        if self.n_mels_ is not None and not self._uses_multires_frontend_:
+            from .features import log_mel
+
+            feats = [log_mel(w, drop_speech_band=drop_speech_band) for w in wavs]
+        else:
+            feats = batched_multi_res_featurize(
+                wavs,
+                drop_speech_band=drop_speech_band,
+                device=self.device,
+            )
+        return self.score_batch(feats)
 
     def fit(self, mels: Iterable[np.ndarray]) -> "MultiResSpectralConvNeXtDetector":
         """Fit ConvNeXt masked-patch AE + subspace Local Mahalanobis kNN on normal clips only."""
@@ -755,6 +1237,13 @@ class MultiResSpectralConvNeXtDetector:
         train_dual = self._dual_normalize_batch(train_raw_sub)  # (N_tr, 8, F, target_t)
 
         self.net_ = SpectralConvNeXtAutoencoder(in_channels=8, dims=self.dims).to(self.device)
+        self._compiled_net_: Any = None
+        if self.compile_model and hasattr(torch, "compile"):
+            try:
+                self._compiled_net_ = torch.compile(self.net_, dynamic=True)
+            except Exception:
+                self._compiled_net_ = None
+        train_net = self._compiled_net_ if self._compiled_net_ is not None else self.net_
         self.net_.train()
         optimizer = torch.optim.AdamW(self.net_.parameters(), lr=self.lr, weight_decay=1e-4)
         n_tr = len(train_dual)
@@ -791,7 +1280,7 @@ class MultiResSpectralConvNeXtDetector:
                     dtype=amp_dtype,
                     enabled=use_bf16,
                 ):
-                    recon, _ = self.net_(xb, patch_mask=p_mask)
+                    recon, _ = train_net(xb, patch_mask=p_mask)
                     diff2 = (recon.float() - xb.float()).pow(2)
                     # Focus 80% loss weight on masked regions + 20% global anchor stability
                     masked_loss = (diff2 * p_mask).sum() / p_mask.sum().clamp_min(1.0)

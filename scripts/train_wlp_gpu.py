@@ -134,10 +134,10 @@ def _evaluate_docs_with_tagger(
         raise ValueError(f"Data leakage detected: {id_overlap} overlapping document(s)")
 
     sha_overlap = sum(1 for _, txt, _ in docs if _doc_sha256(txt) in tagger.train_doc_sha256s_)
+    preds = tagger.find_spans_batch([txt for _, txt, _ in docs])
     all_pairs = []
     unseen_pairs = []
-    for _, txt, gold in docs:
-        pred = tagger.find_spans(txt)
+    for pred, (_, txt, gold) in zip(preds, docs):
         all_pairs.append((pred, gold))
         if _doc_sha256(txt) not in tagger.train_doc_sha256s_:
             unseen_pairs.append((pred, gold))
@@ -229,12 +229,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--external-jsonl", nargs="*", type=Path, default=None)
     ap.add_argument("--device", default=None, help="Explicit device ('cuda' or 'cpu')")
     ap.add_argument("--local-files-only", action="store_true", help="Force offline HF cache loading")
+    ap.add_argument("--compile", action="store_true", help="Enable torch.compile on Transformer encoder")
     ap.add_argument("--smoke", action="store_true", help="Fast end-to-end verification pass")
     ap.add_argument("--smoke-tiny-encoder", action="store_true", help="Use zero-network tiny BERT in --smoke")
     ap.add_argument("--out", type=Path, default=Path("results/wlp_neural_gpu.json"))
     args = ap.parse_args(argv)
 
     import torch
+
+    omp_env = os.environ.get("OMP_NUM_THREADS")
+    if omp_env and omp_env.isdigit():
+        torch.set_num_threads(max(1, int(omp_env)))
 
     t_wall_start = time.perf_counter()
     if torch.cuda.is_available():
@@ -276,6 +281,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         selected_lr = float(args.encoder_lr)
         selected_fn_margin = float(args.fn_margin)
         dev_search_log: List[Dict[str, Any]] = []
+        cached_seed0_tagger: Optional[TransformerBioesCrfTagger] = None
+        cached_seed0_fit_s: Optional[float] = None
 
         if args.tune_on_dev and not args.smoke:
             candidates = [
@@ -296,7 +303,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     seed=seeds[0],
                     device=args.device,
                     local_files_only=args.local_files_only,
+                    compile_model=args.compile,
                 ).fit_documents(train_docs, dev_documents=dev_docs, source_tag=train_res)
+                cand_fit_s = round(time.perf_counter() - t_c, 2)
                 dev_eval = _evaluate_docs_with_tagger(
                     cand_model,
                     dev_docs,
@@ -313,7 +322,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "best_dev_epoch": cand_model.best_dev_epoch_,
                         "dev_micro_f1_exact": f1_ex,
                         "dev_micro_f1_overlap": f1_ov,
-                        "fit_s": round(time.perf_counter() - t_c, 2),
+                        "fit_s": cand_fit_s,
                     }
                 )
                 key = (f1_ex, f1_ov)
@@ -321,25 +330,35 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     best_dev_key = key
                     selected_lr = cand_lr
                     selected_fn_margin = cand_margin
+                    cached_seed0_tagger = cand_model
+                    cached_seed0_fit_s = cand_fit_s
 
         seed_runs: List[Dict[str, Any]] = []
         used_device = "cpu"
+        inference_bench: Optional[Dict[str, Any]] = None
         for sd in seeds:
-            t_s = time.perf_counter()
-            tagger = TransformerBioesCrfTagger(
-                encoder_name_or_path=encoder_id,
-                labels=CORE_LABELS,
-                encoder_lr=selected_lr,
-                head_lr=args.head_lr,
-                epochs=epochs,
-                batch_size=batch_size,
-                fn_margin=selected_fn_margin,
-                seed=sd,
-                device=args.device,
-                local_files_only=args.local_files_only,
-            ).fit_documents(train_docs, dev_documents=dev_docs, source_tag=train_res)
-            fit_s = round(time.perf_counter() - t_s, 2)
+            if sd == seeds[0] and cached_seed0_tagger is not None and cached_seed0_fit_s is not None:
+                tagger = cached_seed0_tagger
+                fit_s = cached_seed0_fit_s
+            else:
+                t_s = time.perf_counter()
+                tagger = TransformerBioesCrfTagger(
+                    encoder_name_or_path=encoder_id,
+                    labels=CORE_LABELS,
+                    encoder_lr=selected_lr,
+                    head_lr=args.head_lr,
+                    epochs=epochs,
+                    batch_size=batch_size,
+                    fn_margin=selected_fn_margin,
+                    seed=sd,
+                    device=args.device,
+                    local_files_only=args.local_files_only,
+                    compile_model=args.compile,
+                ).fit_documents(train_docs, dev_documents=dev_docs, source_tag=train_res)
+                fit_s = round(time.perf_counter() - t_s, 2)
             used_device = tagger.device
+            if inference_bench is None:
+                inference_bench = tagger.benchmark_inference_throughput([txt for _, txt, _ in dev_docs])
 
             tr_block = _evaluate_docs_with_tagger(
                 tagger, train_docs, train_ann_st, folder_resolved=train_res, forbid_train_overlap=False
@@ -439,10 +458,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "device": used_device,
                 "gpu_name": gpu_name,
                 "cpu": platform.processor() or platform.machine(),
+                "omp_num_threads": torch.get_num_threads(),
                 "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
                 "wall_time_s": round(time.perf_counter() - t_wall_start, 2),
                 "peak_vram_mb": peak_vram_mb,
             },
+            "inference_throughput_benchmark": inference_bench,
             "hyperparameters": {
                 "encoder": encoder_id,
                 "subword_pooling": "first_piece_plus_orthographic",
