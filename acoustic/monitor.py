@@ -80,7 +80,12 @@ def monitor_clip(
         resample=resample,
         min_source_sr=min_src_sr,
     )
-    mel = log_mel(x, drop_speech_band=drop_speech_band)
+    feat_fn = getattr(detector, "featurize_waveform", None)
+    mel = (
+        feat_fn(x, drop_speech_band=drop_speech_band)
+        if feat_fn is not None
+        else log_mel(x, drop_speech_band=drop_speech_band)
+    )
     score = float(detector.score(mel))
 
     feat_str: Optional[str] = None
@@ -172,8 +177,14 @@ def monitor_stream(
     win_samples = max(1, int(round(window_s * SR)))
     hop_samples = max(1, int(round(hop_s * SR)))
 
+    feat_fn = getattr(det_obj, "featurize_waveform", None)
+
     def _emit_window(buf: np.ndarray, idx: int) -> AudioEvent:
-        mel = log_mel(buf, drop_speech_band=drop_speech_band)
+        mel = (
+            feat_fn(buf, drop_speech_band=drop_speech_band)
+            if feat_fn is not None
+            else log_mel(buf, drop_speech_band=drop_speech_band)
+        )
         score = float(det_obj.score(mel))
         win_note = f"stream_window={idx}" if not notes else f"{notes}; stream_window={idx}"
         ev = AudioEvent(

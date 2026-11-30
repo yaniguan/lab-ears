@@ -1014,6 +1014,7 @@ def evaluate_external_jsonl(
     total_rules = 0
     dataset_id = p.parent.name
 
+    texts: List[str] = []
     for raw_line in p.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line:
@@ -1023,8 +1024,13 @@ def evaluate_external_jsonl(
         text = str(obj.get("text", "") or "")
         if not text.strip():
             continue
-        n_protocols += 1
-        l_spans = tagger.find_spans(text)
+        texts.append(text)
+
+    n_protocols = len(texts)
+    batch_fn = getattr(tagger, "find_spans_batch", None)
+    learned_all = batch_fn(texts) if callable(batch_fn) else [tagger.find_spans(t) for t in texts]
+
+    for text, l_spans in zip(texts, learned_all):
         r_spans = {sp for sp in find_rule_spans(text, include_concentration=False) if sp[0] in tagger.labels}
         if l_spans:
             n_nonempty_learned += 1
