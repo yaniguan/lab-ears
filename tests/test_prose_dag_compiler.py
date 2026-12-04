@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
@@ -9,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typing_extensions import Self
 
 from protocol.dag_compiler import (
     PROTOCOL_DAG_SCHEMA_VERSION,
@@ -915,23 +915,12 @@ def test_llm_backend_end_to_end_response_extraction_across_providers(monkeypatch
         "anthropic": {"content": [{"type": "tool_use", "name": "emit_protocol_dag", "input": sample_dag_payload}]},
     }
 
-    class _DummyHTTPResp:
-        def __init__(self, body_obj: dict[str, Any]) -> None:
-            self._bytes = json.dumps(body_obj).encode("utf-8")
-
-        def read(self) -> bytes:
-            return self._bytes
-
-        def __enter__(self) -> Self:
-            return self
-
-        def __exit__(self, *args: object) -> None:
-            return None
-
     for prov, envelope in provider_envelopes.items():
         monkeypatch.setattr(
             "urllib.request.urlopen",
-            lambda _req, timeout=30.0, env=envelope: _DummyHTTPResp(env),
+            lambda _req, timeout=30.0, env=envelope: io.BytesIO(
+                json.dumps(env).encode("utf-8")
+            ),
         )
         be = LLMProseDAGBackend(provider=prov, api_key="dummy-key")
         out = be.generate("Heat Tube A at 65 C for 5 min.", protocol_id="provider_test")
