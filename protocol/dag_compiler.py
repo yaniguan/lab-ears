@@ -68,6 +68,17 @@ from protocol.learned_tagger import (
     tokenize_protocol_lines,
 )
 
+
+def _resolve_llm_model(model: "str | None") -> str:
+    """Return the explicit model name, else ``$LLM_MODEL``; no vendor model is assumed."""
+    resolved = model or os.environ.get("LLM_MODEL")
+    if not resolved:
+        raise ValueError(
+            "No LLM model configured: pass model=... or set the LLM_MODEL environment variable."
+        )
+    return resolved
+
+
 PROTOCOL_DAG_SCHEMA_VERSION = "autolab-protocol-dag/v1"
 ABSOLUTE_ZERO_C = -273.15
 
@@ -2084,11 +2095,11 @@ class LLMProseDAGBackend:
         for offline unit testing and mock CEGAR repair injection.
     """
 
-    DEFAULT_MODELS: ClassVar[dict[str, str]] = {
-        "openai": "gpt-4o-mini",
-        "gemini": "gemini-2.5-flash",
-        "anthropic": "claude-3-5-sonnet-latest",
+    # Only the local backends have a fixed model name. HTTP providers need an explicit
+    # ``model`` or the ``LLM_MODEL`` environment variable; no vendor model is assumed.
+    LOCAL_MODELS: ClassVar[dict[str, str]] = {
         "offline": "deterministic-discourse-v1",
+        "callable": "custom",
     }
 
     def __init__(
@@ -2107,7 +2118,10 @@ class LLMProseDAGBackend:
         if prov not in ("offline", "callable", "openai", "gemini", "anthropic"):
             raise ValueError(f"Unsupported LLMProseDAGBackend provider: {provider!r}")
         self.provider = prov
-        self.model = model or self.DEFAULT_MODELS.get(prov, "custom")
+        if prov in self.LOCAL_MODELS:
+            self.model = model or self.LOCAL_MODELS[prov]
+        else:
+            self.model = _resolve_llm_model(model)
         self.api_key = api_key
         self.base_url = base_url
         self.timeout_s = float(timeout_s)

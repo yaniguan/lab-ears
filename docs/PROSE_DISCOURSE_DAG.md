@@ -37,7 +37,7 @@ flowchart TD
    - Tokenizes each step via `protocol.learned_tagger.tokenize_protocol_lines`, merges spans from an optional fitted `LinearChainSpanTagger` (`.json.gz` bundle) with `demo.parse_protocol.find_spans` and wet-lab shorthand matchers, and projects spans onto 17-state `BIOES` token tags (`B-Amount`, `E-Amount`, `S-Temperature`, `B-Time`, `E-Speed`, etc.).
 2. **Pluggable `LLMProseDAGBackend`**:
    - Uses 100% Python stdlib `urllib.request` HTTPS POST requests with strict JSON-schema output constraints for:
-     - **OpenAI-compatible** (`/v1/chat/completions`, `OPENAI_API_KEY`, `response_format.type = "json_schema"`),
+     - **OpenAI-compatible** (`/v1/chat/completions`, `OPENAI_API_KEY`, `response_format.type = "json_schema"`), HTTP LLM backends have no default model: pass `model=...` (or `--model`) or set the `LLM_MODEL` environment variable.
      - **Google Gemini** (`generateContent`, `GEMINI_API_KEY`, `responseMimeType = "application/json"` + `responseSchema`),
      - **Anthropic** (`/v1/messages`, `ANTHROPIC_API_KEY`, structured `emit_protocol_dag` tool `input_schema`),
      - **Custom Python callables** for deterministic offline testing and fault-injection CEGAR benchmarks,
