@@ -1,0 +1,783 @@
+{
+  "issue": 45,
+  "split": "WLP/dev (selection split; WLP/test not read)",
+  "extractor": "LinearChainSpanTagger",
+  "hyperparameters": {
+    "c_pa": 0.25,
+    "fn_cost": 1.3,
+    "epochs": 14,
+    "fit_s": 74.9
+  },
+  "dev_scores_shared_scorer": {
+    "protocols": 123,
+    "metrics": {
+      "Amount": {
+        "gold": 977,
+        "pred": 941,
+        "P_exact": 0.847,
+        "R_exact": 0.8158,
+        "F1_exact": 0.8311,
+        "P_overlap": 0.8789,
+        "R_overlap": 0.8465,
+        "F1_overlap": 0.8624
+      },
+      "Temperature": {
+        "gold": 460,
+        "pred": 470,
+        "P_exact": 0.9085,
+        "R_exact": 0.9283,
+        "F1_exact": 0.9183,
+        "P_overlap": 0.9277,
+        "R_overlap": 0.9478,
+        "F1_overlap": 0.9376
+      },
+      "Time": {
+        "gold": 679,
+        "pred": 680,
+        "P_exact": 0.925,
+        "R_exact": 0.9264,
+        "F1_exact": 0.9257,
+        "P_overlap": 0.9515,
+        "R_overlap": 0.9529,
+        "F1_overlap": 0.9522
+      },
+      "Speed": {
+        "gold": 215,
+        "pred": 212,
+        "P_exact": 0.8538,
+        "R_exact": 0.8419,
+        "F1_exact": 0.8478,
+        "P_overlap": 0.9151,
+        "R_overlap": 0.9023,
+        "F1_overlap": 0.9087
+      }
+    },
+    "micro": {
+      "gold": 2331,
+      "pred": 2303,
+      "P_exact": 0.8832,
+      "R_exact": 0.8726,
+      "F1_exact": 0.8779,
+      "P_overlap": 0.9136,
+      "R_overlap": 0.9026,
+      "F1_overlap": 0.9081
+    },
+    "upstream_text_sha256_duplicates": 2,
+    "unseen_text_protocols": 121,
+    "unseen_text_micro_f1_exact": 0.8773,
+    "unseen_text_micro_f1_overlap": 0.9078
+  },
+  "error_categories": {
+    "boundary": "prediction overlaps a same-label gold span with different offsets (1 FP + 1 FN)",
+    "type_confusion_pred": "prediction of this label overlaps only a gold span of another label",
+    "type_confusion_gold": "gold span of this label covered only by a prediction of another label",
+    "missed": "remaining gold span of this label",
+    "spurious": "remaining prediction of this label"
+  },
+  "breakdown": {
+    "Amount": {
+      "label": "Amount",
+      "gold": 977,
+      "pred": 941,
+      "tp_exact": 797,
+      "fp_exact": 144,
+      "fn_exact": 180,
+      "F1_exact": 0.8311,
+      "error_counts": {
+        "boundary": 30,
+        "type_confusion_pred": 0,
+        "type_confusion_gold": 0,
+        "missed": 150,
+        "spurious": 114
+      },
+      "boundary_kinds": {
+        "too_wide": 4,
+        "too_narrow": 26,
+        "shifted": 0
+      },
+      "type_confusion_other_label": {},
+      "share_of_exact_errors": {
+        "boundary": 0.1852,
+        "type_confusion": 0.0,
+        "missed": 0.463,
+        "spurious": 0.3519
+      },
+      "examples": {
+        "boundary": [
+          {
+            "doc": "protocol_11",
+            "pred": "1 μl",
+            "gold": "≥ 1 μl",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_116",
+            "pred": "1.0 mL",
+            "gold": "0.8–1.0 mL",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_123",
+            "pred": "0.5 mL",
+            "gold": "0.5 m",
+            "kind": "too_wide"
+          },
+          {
+            "doc": "protocol_167",
+            "pred": "4 L",
+            "gold": "per 4 L of sample",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_172",
+            "pred": "4 250 ml",
+            "gold": "250 ml",
+            "kind": "too_wide"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": "500 μL",
+            "gold": "500 μL (5x10^5 cells)",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": "3 mL",
+            "gold": "3 mL (3x10^6 cells)",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": "100 μl",
+            "gold": "10^-3 (100 μl)",
+            "kind": "too_narrow"
+          }
+        ],
+        "type_confusion_pred": [],
+        "type_confusion_gold": [],
+        "missed": [
+          {
+            "doc": "protocol_0",
+            "pred": null,
+            "gold": "2 ml"
+          },
+          {
+            "doc": "protocol_0",
+            "pred": null,
+            "gold": "2 ml"
+          },
+          {
+            "doc": "protocol_0",
+            "pred": null,
+            "gold": "2 ml"
+          },
+          {
+            "doc": "protocol_0",
+            "pred": null,
+            "gold": "2 ml"
+          },
+          {
+            "doc": "protocol_1",
+            "pred": null,
+            "gold": "minimum volume"
+          },
+          {
+            "doc": "protocol_10",
+            "pred": null,
+            "gold": "27ul"
+          },
+          {
+            "doc": "protocol_11",
+            "pred": null,
+            "gold": "2 μl"
+          },
+          {
+            "doc": "protocol_111",
+            "pred": null,
+            "gold": "this amount"
+          }
+        ],
+        "spurious": [
+          {
+            "doc": "protocol_0",
+            "pred": "as much",
+            "gold": null
+          },
+          {
+            "doc": "protocol_1",
+            "pred": "1/1000",
+            "gold": null
+          },
+          {
+            "doc": "protocol_1",
+            "pred": "1 uL",
+            "gold": null
+          },
+          {
+            "doc": "protocol_1",
+            "pred": "1 mL",
+            "gold": null
+          },
+          {
+            "doc": "protocol_102",
+            "pred": "1 mL",
+            "gold": null
+          },
+          {
+            "doc": "protocol_102",
+            "pred": "100 uL",
+            "gold": null
+          },
+          {
+            "doc": "protocol_102",
+            "pred": "0.1 mL",
+            "gold": null
+          },
+          {
+            "doc": "protocol_102",
+            "pred": "1 mL",
+            "gold": null
+          }
+        ]
+      }
+    },
+    "Temperature": {
+      "label": "Temperature",
+      "gold": 460,
+      "pred": 470,
+      "tp_exact": 427,
+      "fp_exact": 43,
+      "fn_exact": 33,
+      "F1_exact": 0.9183,
+      "error_counts": {
+        "boundary": 9,
+        "type_confusion_pred": 3,
+        "type_confusion_gold": 0,
+        "missed": 24,
+        "spurious": 31
+      },
+      "boundary_kinds": {
+        "too_wide": 3,
+        "too_narrow": 6,
+        "shifted": 0
+      },
+      "type_confusion_other_label": {
+        "Speed": 2,
+        "Time": 1
+      },
+      "share_of_exact_errors": {
+        "boundary": 0.2368,
+        "type_confusion": 0.0395,
+        "missed": 0.3158,
+        "spurious": 0.4079
+      },
+      "examples": {
+        "boundary": [
+          {
+            "doc": "protocol_123",
+            "pred": "45°C",
+            "gold": "45°",
+            "kind": "too_wide"
+          },
+          {
+            "doc": "protocol_125",
+            "pred": "4 °C",
+            "gold": "4 °C ",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_340",
+            "pred": "60°C",
+            "gold": "60°C;",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_342",
+            "pred": "4°C",
+            "gold": "4°C.",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_342",
+            "pred": "65°C",
+            "gold": "65°C)",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_489",
+            "pred": "37 °C",
+            "gold": "37 °C.",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_503",
+            "pred": "on ice",
+            "gold": "ice",
+            "kind": "too_wide"
+          },
+          {
+            "doc": "protocol_583",
+            "pred": "+2 to +8 °C",
+            "gold": "8 °C",
+            "kind": "too_wide"
+          }
+        ],
+        "type_confusion_pred": [
+          {
+            "doc": "protocol_206",
+            "pred": "121C",
+            "gold": "121C"
+          },
+          {
+            "doc": "protocol_206",
+            "pred": "121C",
+            "gold": "121C"
+          },
+          {
+            "doc": "protocol_489",
+            "pred": "4°C",
+            "gold": "4°C"
+          }
+        ],
+        "type_confusion_gold": [],
+        "missed": [
+          {
+            "doc": "protocol_107",
+            "pred": null,
+            "gold": "ice"
+          },
+          {
+            "doc": "protocol_107",
+            "pred": null,
+            "gold": "ice"
+          },
+          {
+            "doc": "protocol_107",
+            "pred": null,
+            "gold": "ice"
+          },
+          {
+            "doc": "protocol_147",
+            "pred": null,
+            "gold": "on ice"
+          },
+          {
+            "doc": "protocol_147",
+            "pred": null,
+            "gold": "RT"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": null,
+            "gold": "37C"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": null,
+            "gold": "on ice"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": null,
+            "gold": "on ice"
+          }
+        ],
+        "spurious": [
+          {
+            "doc": "protocol_0",
+            "pred": "room temperature",
+            "gold": null
+          },
+          {
+            "doc": "protocol_123",
+            "pred": "~45°C",
+            "gold": null
+          },
+          {
+            "doc": "protocol_147",
+            "pred": "RT",
+            "gold": null
+          },
+          {
+            "doc": "protocol_148",
+            "pred": "4°C",
+            "gold": null
+          },
+          {
+            "doc": "protocol_148",
+            "pred": "-80°C",
+            "gold": null
+          },
+          {
+            "doc": "protocol_154",
+            "pred": "RT",
+            "gold": null
+          },
+          {
+            "doc": "protocol_162",
+            "pred": "room temperature",
+            "gold": null
+          },
+          {
+            "doc": "protocol_199",
+            "pred": "room temperature",
+            "gold": null
+          }
+        ]
+      }
+    },
+    "Time": {
+      "label": "Time",
+      "gold": 679,
+      "pred": 680,
+      "tp_exact": 629,
+      "fp_exact": 51,
+      "fn_exact": 50,
+      "F1_exact": 0.9257,
+      "error_counts": {
+        "boundary": 18,
+        "type_confusion_pred": 0,
+        "type_confusion_gold": 1,
+        "missed": 31,
+        "spurious": 33
+      },
+      "boundary_kinds": {
+        "too_wide": 7,
+        "too_narrow": 11,
+        "shifted": 0
+      },
+      "type_confusion_other_label": {
+        "Temperature": 1
+      },
+      "share_of_exact_errors": {
+        "boundary": 0.3564,
+        "type_confusion": 0.0099,
+        "missed": 0.3069,
+        "spurious": 0.3267
+      },
+      "examples": {
+        "boundary": [
+          {
+            "doc": "protocol_142",
+            "pred": "90 sec",
+            "gold": "90 sec (2 X 45 sec)",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": "45 min",
+            "gold": "45 min prior to last time point",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_211",
+            "pred": "10 min",
+            "gold": "a further 10 min",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_219",
+            "pred": "hour",
+            "gold": "each hour",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_246",
+            "pred": "1 hour",
+            "gold": "≥ 1 hour.",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_248",
+            "pred": "2–3 min",
+            "gold": "every 2–3 min",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_267",
+            "pred": "1 hour",
+            "gold": "≥ 1 hour",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_444",
+            "pred": "2-3 hours",
+            "gold": "2-3 hours.",
+            "kind": "too_narrow"
+          }
+        ],
+        "type_confusion_pred": [],
+        "type_confusion_gold": [
+          {
+            "doc": "protocol_489",
+            "pred": "4°C",
+            "gold": "4°C"
+          }
+        ],
+        "missed": [
+          {
+            "doc": "protocol_123",
+            "pred": null,
+            "gold": "250 to 900 seconds"
+          },
+          {
+            "doc": "protocol_129",
+            "pred": null,
+            "gold": "hour-long"
+          },
+          {
+            "doc": "protocol_129",
+            "pred": null,
+            "gold": "Before gel separation"
+          },
+          {
+            "doc": "protocol_147",
+            "pred": null,
+            "gold": "immediately after sampling"
+          },
+          {
+            "doc": "protocol_162",
+            "pred": null,
+            "gold": "4-5 times"
+          },
+          {
+            "doc": "protocol_172",
+            "pred": null,
+            "gold": "longer time"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": null,
+            "gold": "90-120 min"
+          },
+          {
+            "doc": "protocol_202",
+            "pred": null,
+            "gold": "1, 2, and 4 h"
+          }
+        ],
+        "spurious": [
+          {
+            "doc": "protocol_0",
+            "pred": "5 min",
+            "gold": null
+          },
+          {
+            "doc": "protocol_124",
+            "pred": "5 days",
+            "gold": null
+          },
+          {
+            "doc": "protocol_167",
+            "pred": "14 min",
+            "gold": null
+          },
+          {
+            "doc": "protocol_186",
+            "pred": "hour",
+            "gold": null
+          },
+          {
+            "doc": "protocol_186",
+            "pred": "several minutes",
+            "gold": null
+          },
+          {
+            "doc": "protocol_199",
+            "pred": "5min",
+            "gold": null
+          },
+          {
+            "doc": "protocol_202",
+            "pred": "10^-1",
+            "gold": null
+          },
+          {
+            "doc": "protocol_267",
+            "pred": "48 hour",
+            "gold": null
+          }
+        ]
+      }
+    },
+    "Speed": {
+      "label": "Speed",
+      "gold": 215,
+      "pred": 212,
+      "tp_exact": 181,
+      "fp_exact": 31,
+      "fn_exact": 34,
+      "F1_exact": 0.8478,
+      "error_counts": {
+        "boundary": 13,
+        "type_confusion_pred": 0,
+        "type_confusion_gold": 2,
+        "missed": 19,
+        "spurious": 18
+      },
+      "boundary_kinds": {
+        "too_wide": 1,
+        "too_narrow": 12,
+        "shifted": 0
+      },
+      "type_confusion_other_label": {
+        "Temperature": 2
+      },
+      "share_of_exact_errors": {
+        "boundary": 0.4,
+        "type_confusion": 0.0308,
+        "missed": 0.2923,
+        "spurious": 0.2769
+      },
+      "examples": {
+        "boundary": [
+          {
+            "doc": "protocol_172",
+            "pred": "10 k g",
+            "gold": "> 10 k g",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_248",
+            "pred": "17,900 x g",
+            "gold": "17,900 x g (13,000 rpm)",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_489",
+            "pred": "13000 rpm",
+            "gold": "13000 rpm.",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_577",
+            "pred": "10,000 rpm",
+            "gold": "> 10,000 rpm",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_577",
+            "pred": "10,000 rpm",
+            "gold": "> 10,000 rpm",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_577",
+            "pred": "10,000 rpm",
+            "gold": "> 10,000 rpm",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_577",
+            "pred": "10,000 rpm",
+            "gold": "> 10,000 rpm",
+            "kind": "too_narrow"
+          },
+          {
+            "doc": "protocol_577",
+            "pred": "10,000 rpm",
+            "gold": "> 10,000 rpm",
+            "kind": "too_narrow"
+          }
+        ],
+        "type_confusion_pred": [],
+        "type_confusion_gold": [
+          {
+            "doc": "protocol_206",
+            "pred": "121C",
+            "gold": "121C"
+          },
+          {
+            "doc": "protocol_206",
+            "pred": "121C",
+            "gold": "121C"
+          }
+        ],
+        "missed": [
+          {
+            "doc": "protocol_123",
+            "pred": null,
+            "gold": "3 V/cm"
+          },
+          {
+            "doc": "protocol_147",
+            "pred": null,
+            "gold": "max"
+          },
+          {
+            "doc": "protocol_147",
+            "pred": null,
+            "gold": "highest setting"
+          },
+          {
+            "doc": "protocol_154",
+            "pred": null,
+            "gold": "max speed"
+          },
+          {
+            "doc": "protocol_154",
+            "pred": null,
+            "gold": "max speed"
+          },
+          {
+            "doc": "protocol_167",
+            "pred": null,
+            "gold": "lower speed"
+          },
+          {
+            "doc": "protocol_340",
+            "pred": null,
+            "gold": "5 mL/min"
+          },
+          {
+            "doc": "protocol_340",
+            "pred": null,
+            "gold": "5 mL/min"
+          }
+        ],
+        "spurious": [
+          {
+            "doc": "protocol_0",
+            "pred": "11,000 x g",
+            "gold": null
+          },
+          {
+            "doc": "protocol_260",
+            "pred": "speed4",
+            "gold": null
+          },
+          {
+            "doc": "protocol_285",
+            "pred": "250 rpm",
+            "gold": null
+          },
+          {
+            "doc": "protocol_543",
+            "pred": "200-300 x g",
+            "gold": null
+          },
+          {
+            "doc": "protocol_543",
+            "pred": "200-300 x g",
+            "gold": null
+          },
+          {
+            "doc": "protocol_543",
+            "pred": "200-300 x g",
+            "gold": null
+          },
+          {
+            "doc": "protocol_572",
+            "pred": "6000 rpm",
+            "gold": null
+          },
+          {
+            "doc": "protocol_572",
+            "pred": "6000 rpm",
+            "gold": null
+          }
+        ]
+      }
+    }
+  }
+}

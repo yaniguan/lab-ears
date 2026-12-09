@@ -95,6 +95,19 @@ python scripts/train_wlp_gpu.py \
     --out results/wlp_neural_gpu.json
 ```
 
+### 4. Pretrained Span-Classifier Baseline Harness (`protocol/span_baseline.py`, Issue #45)
+
+`protocol/span_baseline.py` scores any extractor exposing `find_spans(text)` with the same BRAT loader, bipartite overlap scorer, unseen-SHA256 subset and `parse_quantities()` normalization as `LinearChainSpanTagger`. On `WLP/dev` it reproduces the committed tagger row exactly (`0.8779` exact / `0.9081` overlap micro-F1). `GlinerSpanExtractor` wraps a GLiNER(-BioMed) model with plain-language prompts for the four labels, and `scripts/train_wlp_gliner.py` fine-tunes it on `WLP/train`, selects checkpoint and threshold on `WLP/dev` only, and scores `WLP/test` once with `--score-test`. Fine-tuning needs `pip install gliner` and a GPU node; no GLiNER results are committed yet.
+
+`scripts/wlp_amount_errors.py` splits the tagger's dev-only exact-match errors into boundary, type confusion, missed and spurious (`results/wlp_amount_error_breakdown_dev.json`). For `Amount` on `WLP/dev` (`977` gold, `941` predicted, `797` exact matches): `30` boundary errors (`26` too narrow, `4` too wide), `0` type confusions, `150` missed and `114` spurious spans, so boundary errors account for `18.5%` of the `324` exact-match errors.
+
+```bash
+python scripts/wlp_amount_errors.py --train data/WLP-Dataset/train --dev data/WLP-Dataset/dev
+python scripts/train_wlp_gliner.py --zero-shot --out results/wlp_gliner_biomed_zeroshot_dev.json
+python scripts/train_wlp_gliner.py --seeds 0 1 2 --device cuda --score-test \
+    --external-jsonl data/bioprobench/protocols.jsonl --out results/wlp_gliner_biomed.json
+```
+
 ## Machine Sounds (`acoustic/`)
 
 Instruments often sound wrong before they fail: a worn bearing grinds, an unbalanced rotor knocks, a pump stalls. `acoustic/` learns what normal sounds like for one machine and flags clips or live streaming windows that do not fit. It never sees an anomaly in training.
@@ -172,6 +185,17 @@ python scripts/train_dcase_gpu.py \
 | `-30 dB` | vs room-conversation RMS (`-12.4 dB`) | `0.0000` (`0.0000`) | `1.0000` | **`0.0000` (`0.0000`)** | **`1.0000`** |
 
 Local 16 kHz real speech WAVs (e.g., LibriSpeech `CC-BY-4.0`) can be mixed directly via `run_benchmark(speech_dir="path/to/wavs")`.
+
+### Domain-Wise kNN and Frozen-Encoder Embeddings (`acoustic/domain_knn.py`, `acoustic/embedding_knn.py`, Issue #44)
+
+`domain_knn_scores` keeps one kNN memory bank per domain (`_source_` / `_target_` from the DCASE file name), divides each bank's mean kNN distance by the local kNN density of the matched bank members, and scores a clip as the minimum over domains, so the `10` target training clips are not drowned out by the `990` source clips. With one pooled bank and no density term it reproduces the committed `knn` detector. `chunk_streaming_false_alarms` calibrates a threshold on clip-grouped out-of-fold `2 s` chunks and reports false alarms per hour. `EmbeddingKNNDetector` / `BEATsKNNDetector` apply the `[300, 3400] Hz` pre-STFT notch to the waveform before a frozen encoder and record the retained band; BEATs needs `torch`, a local checkpoint and the upstream `BEATs.py`. No DCASE numbers for these arms are committed yet.
+
+```bash
+python scripts/benchmark_domain_knn.py --data data/dcase2023 --out results/dcase2023_domain_knn.json
+python scripts/extract_beats_embeddings.py --encoder beats --checkpoint BEATs_iter3_AS2M.pt --device cuda \
+    --chunk-machines valve --out data/embeddings/beats_iter3
+python scripts/benchmark_domain_knn.py --embeddings data/embeddings/beats_iter3 --out results/dcase2023_beats_domain_knn.json
+```
 
 ### Privacy & Audio Event Ledger (`acoustic/record.py`)
 
