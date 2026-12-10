@@ -197,6 +197,23 @@ python scripts/extract_beats_embeddings.py --encoder beats --checkpoint BEATs_it
 python scripts/benchmark_domain_knn.py --embeddings data/embeddings/beats_iter3 --out results/dcase2023_beats_domain_knn.json
 ```
 
+### Instrument Controller Event-to-Acoustic Alignment Pipeline (`acoustic/instrument_log_pipeline.py`)
+
+`InstrumentLogAcousticPipeline` synchronizes discrete benchtop and beamline controller telemetry with continuous `16 kHz` machine audio for regime-conditioned anomaly monitoring while enforcing fail-closed provenance and pre-feature speech privacy:
+
+- **Multi-Schema Controller Log Ingestion (`ingest_instrument_logs`)**: Parses **DCASE 2023 Task 2** (`zenodo.org/records/7882613` / `7830345`, `CC-BY-4.0`) attribute CSVs and clip filenames, **Brookhaven `Bluesky` `RunEngine`** (`BSD-3-Clause`) `start -> descriptor -> event -> stop` JSONL streams, and **`PlateShuttle`** (`10.5281/zenodo.15357369`, `MIT`, `bioinfo-tsukuba/PlateShuttle`) device operation logs (`timestamp`, `device`, `operation`, `duration_s`, `status`).
+- **Fail-Closed Provenance & License Gate (`verify_provenance_license`)**: Rejects missing, `UNASSERTED`, or unrecognized SPDX licenses unconditionally and blocks non-commercial (`-NC` / `-ND`) datasets when `commercial_only=True`.
+- **Causal Streaming Window Alignment (`CausalAcousticWindowAligner`)**: Slices `16 kHz` audio into strictly causal `(window_s=2.0, hop_s=0.5)` windows (`[t - 2.0, t]`) and aligns active `duty_cycle_or_rpm` setpoints and `fault_flag` states with zero future lookahead beyond `window_end_s`.
+- **Pre-Feature Voice/Speech Redaction Gate (`VoiceRedactionGate`)**: Drops (`mode="drop"`) or sample-exact zero-masks (`mode="mask"`) windows overlapping explicit VAD `speech_intervals_s`, controller `speech_detected=True` flags, or unannotated room speech detected by a spectral `[300, 3400] Hz` voice-band energy and harmonicity fallback **before** `log_mel()` feature extraction, emitting `VoiceRedactionAuditReport` (`redacted_window_count`, `redacted_duration_s`).
+- **Regime Conditioning & Machine-Disjoint Splits (`RegimeContextNormalizer`, `split_by_machine_id`)**: Concatenates `[300, 3400] Hz`-excised `log_mel` features (`raw_audio_kept=False`) with train-fitted `machine_type` one-hot and normalized `duty_cycle_or_rpm` context, and partitions `train`/`val`/`test` with zero `machine_id` overlap while holding out target-domain machines and unseen fault regimes.
+
+```bash
+python scripts/fetch_instrument_logs.py --list
+python scripts/fetch_instrument_logs.py --source all --offline-fixture --out data/instrument_logs
+python -m acoustic.instrument_log_pipeline --synth-demo --out-json results/instrument_pipeline_check.json
+python -m acoustic.instrument_log_pipeline --log data/instrument_logs/bluesky_runengine/bluesky_runengine_events.jsonl --wav path/to/step.wav --redaction-mode drop
+```
+
 ### Privacy & Audio Event Ledger (`acoustic/record.py`)
 
 - Raw audio is not stored (`raw_audio_kept=False`, `raw_audio_saved=False`).
@@ -325,6 +342,7 @@ lab-ears/
 │   ├── evaluate.py               # Single-thread DCASE 2023 Task 2 offline & causal streaming benchmark runner
 │   ├── features.py               # Dtype-aware WAV loader, pre-STFT notch + Hann-skirt log-mel, chunk slicer
 │   ├── fetch_dcase2023.py        # Timeout + MD5 + Zip-Slip-guarded Zenodo downloader
+│   ├── instrument_log_pipeline.py # Causal controller-log aligner, VoiceRedactionGate & machine-disjoint splits
 │   ├── monitor.py                # CLI/API emitting calibrated AudioEvent JSONL lines with window-mismatch guard
 │   ├── open_datasets.py          # Typed 2024-2026+ OpenSensoryDataset registry & WAV/JSONL loaders
 │   ├── record.py                 # Validated lab-ears/audio-event/v1 ledger schema
@@ -348,6 +366,7 @@ lab-ears/
 │   ├── dcase2023_cpu.json        # Single-thread CPU DCASE 2023 offline & 2.0 s streaming evaluation
 │   └── wlp_learned_vs_rules.json # Per-split & pooled 622-protocol WLP + BioProBench/BioPlanner benchmark
 ├── scripts/
+│   ├── fetch_instrument_logs.py  # SHA-256 + license-gated DCASE 2023, PlateShuttle & Bluesky log manifest CLI
 │   ├── fetch_open_datasets.py    # On-demand MD5 + Zip-Slip-guarded open dataset downloader
 │   ├── train_dcase_gpu.py        # 3-seed GPU runner for MultiResSpectralConvNeXtDetector on DCASE 2023
 │   ├── train_wlp_gpu.py          # 3-seed zero-leakage GPU runner for TransformerBioesCrfTagger on WLP
@@ -356,6 +375,7 @@ lab-ears/
 │   ├── test_acoustic.py          # Unit tests for acoustic features, detectors, bundles & 2 s streaming FPR
 │   ├── test_autolab_wire.py      # Unit tests for fail-closed autolab-wire/v1 privacy gate & WARN defaults
 │   ├── test_community_extensions.py
+│   ├── test_instrument_log_pipeline.py    # Unit tests for 3 log schemas, causal alignment, redaction & disjoint splits
 │   ├── test_learned_tagger.py    # Unit & benchmark-drift tests for LinearChainSpanTagger & committed JSONs
 │   ├── test_neural_tagger_and_convnext.py # Unit tests for 17-state BIOES CRF, multi-res speech zeroing & smoke runs
 │   ├── test_open_datasets_2026.py
