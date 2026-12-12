@@ -95,6 +95,8 @@ python scripts/train_wlp_gpu.py \
     --out results/wlp_neural_gpu.json
 ```
 
+**Archived GPU run (`results/wlp_neural_gpu.json`, `NVIDIA L40S`, seeds `0, 1, 2`)**: `encoder_lr=3e-05` and `fn_margin=0.15` were selected on `WLP/dev` (`0.8822` dev exact micro-F1 vs `0.8778` for `4e-05` / `0.25`). Held-out `WLP/test` micro-F1 is **`0.8804 ± 0.0046`** exact (per seed `0.8763`, `0.8854`, `0.8794`) and `0.9038 ± 0.0027` overlap, with `0.8789 ± 0.0054` exact on the `121` unseen-text test protocols. `Amount` remains the weakest label (`0.8241 ± 0.0061` exact F1). The PA-II linear-chain reference re-scored in the same receipt reaches `0.8761` and the rule-based reference `0.8502` test exact micro-F1. Values are mean ± sample std across seeds as stored in the receipt.
+
 ### 4. Pretrained Span-Classifier Baseline Harness (`protocol/span_baseline.py`, Issue #45)
 
 `protocol/span_baseline.py` scores any extractor exposing `find_spans(text)` with the same BRAT loader, bipartite overlap scorer, unseen-SHA256 subset and `parse_quantities()` normalization as `LinearChainSpanTagger`. On `WLP/dev` it reproduces the committed tagger row exactly (`0.8779` exact / `0.9081` overlap micro-F1). `GlinerSpanExtractor` wraps a GLiNER(-BioMed) model with plain-language prompts for the four labels, and `scripts/train_wlp_gliner.py` fine-tunes it on `WLP/train`, selects checkpoint and threshold on `WLP/dev` only, and scores `WLP/test` once with `--score-test`. Fine-tuning needs `pip install gliner` and a GPU node; no GLiNER results are committed yet.
@@ -165,6 +167,16 @@ python scripts/train_dcase_gpu.py \
     --streaming-window-s 2.0 \
     --out results/dcase2023_convnext_gpu.json
 ```
+
+**Archived GPU run (`results/dcase2023_convnext_gpu.json`, `NVIDIA L40S`, seeds `0, 1, 2`, `25` epochs)**: mean ± sample std across seeds as stored in the receipt.
+
+| Machine | Fullband `AUC_src` / `AUC_tgt` / `pAUC` | Speech-Dropped `AUC_src` / `AUC_tgt` / `pAUC` |
+|---|---:|---:|
+| `fan` | 0.3235 ± 0.0044 / 0.4669 ± 0.009 / 0.507 ± 0.004 | 0.4325 ± 0.0057 / 0.4557 ± 0.0161 / 0.513 ± 0.0038 |
+| `valve` | 0.6321 ± 0.0064 / 0.6429 ± 0.002 / 0.5439 ± 0.0085 | 0.7348 ± 0.0092 / 0.7769 ± 0.0074 / 0.5477 ± 0.0051 |
+| `bearing` | 0.6269 ± 0.0061 / 0.4967 ± 0.0036 / 0.5179 ± 0.0 | 0.4419 ± 0.0051 / 0.4556 ± 0.0041 / 0.5019 ± 0.0016 |
+
+Harmonic mean across the nine metrics: fullband **`0.5078 ± 0.002`** (per seed `0.51`, `0.5075`, `0.5061`), speech-band dropped **`0.5178 ± 0.002`** (per seed `0.5157`, `0.518`, `0.5196`). Both are below the best CPU baselines above (`autoencoder` `0.5617` fullband, `gaussian` `0.5449` dropped).
 
 ### Cross-Modal Pipetting Cavitation & Stepper-Stall Interlock (`community_extensions/cross_modal_interlock.py`, Issue #37)
 
