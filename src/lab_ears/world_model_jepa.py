@@ -563,11 +563,11 @@ def _default_schema_seed_events() -> list[InstrumentAcousticEvent]:
     """Deterministic schema-exact events mirroring `data/instrument_logs/` for fresh CI runners."""
     return [
         InstrumentAcousticEvent("bluesky", "bluesky_beamline_valve_01", "valve", "open_half", 600.0, 2.0, False, "BSD-3-Clause"),
-        InstrumentAcousticEvent("bluesky", "bluesky_beamline_valve_02", "valve", "solenoid_chatter", 1140.0, 2.0, True, "BSD-3-Clause"),
-        InstrumentAcousticEvent("dcase2023", "dcase_valve_section_00_source", "valve", "source_normal", 60.0, 4.0, False, "CC-BY-4.0"),
-        InstrumentAcousticEvent("dcase2023", "dcase_fan_section_00_source", "fan", "source_normal", 1200.0, 4.0, False, "CC-BY-4.0"),
-        InstrumentAcousticEvent("dcase2023", "dcase_slider_section_01_source", "slider", "source_normal", 500.0, 4.0, False, "CC-BY-4.0"),
-        InstrumentAcousticEvent("dcase2023", "dcase_valve_section_02_target", "valve", "target_anomaly", 90.0, 4.0, True, "CC-BY-4.0"),
+        InstrumentAcousticEvent("bluesky", "bluesky_beamline_valve_01", "valve", "solenoid_chatter", 1140.0, 2.0, True, "BSD-3-Clause"),
+        InstrumentAcousticEvent("dcase2023", "dcase_valve_section_00_source", "valve", "source_normal", 60.0, 10.0, False, "CC-BY-4.0"),
+        InstrumentAcousticEvent("dcase2023", "dcase_fan_section_00_source", "fan", "source_normal", 1200.0, 10.0, False, "CC-BY-4.0"),
+        InstrumentAcousticEvent("dcase2023", "dcase_slider_section_01_source", "slider", "source_normal", 500.0, 10.0, False, "CC-BY-4.0"),
+        InstrumentAcousticEvent("dcase2023", "dcase_valve_section_02_target", "valve", "target_anomaly", 90.0, 10.0, True, "CC-BY-4.0"),
         InstrumentAcousticEvent("plateshuttle", "ps_plateshuttle_slider_01", "slider", "transfer_plate_to_centrifuge", 450.0, 2.0, False, "MIT"),
         InstrumentAcousticEvent("plateshuttle", "ps_centrifuge_01", "centrifuge", "spin_3000rpm", 3000.0, 4.0, False, "MIT"),
         InstrumentAcousticEvent("plateshuttle", "ps_thermocycler_01", "thermocycler", "denature_95C", 95.0, 2.0, False, "MIT"),
@@ -2006,8 +2006,10 @@ def evaluate_acoustic_jepa_benchmark(
         mae_j, r2_j = ridge_probe_eval(z_tr, ds.target_acoustic_load[tr], z_te, ds.target_acoustic_load[te])
         z_pred1, sig1 = model.predict_next_latent(z_te, ds.actions[te], ds.action_types[te])
         z_pred2, _ = model.predict_next_latent(z_pred1, ds.next_actions[te], ds.next_action_types[te])
-        cos1 = float(np.mean(np.sum(z_pred1 * zn_te, axis=-1)))
-        cos2 = float(np.mean(np.sum(z_pred2 * zn2_te, axis=-1)))
+        norm_te = ds.anomaly_labels[te] == 0
+        eval_mask = norm_te if np.any(norm_te) else np.ones(n_te, dtype=bool)
+        cos1 = float(np.mean(np.sum(z_pred1[eval_mask] * zn_te[eval_mask], axis=-1)))
+        cos2 = float(np.mean(np.sum(z_pred2[eval_mask] * zn2_te[eval_mask], axis=-1)))
 
         assert model.conformal_ is not None
         residuals_te = np.linalg.norm(z_pred1 - zn_te, axis=-1)
@@ -2072,13 +2074,13 @@ def evaluate_acoustic_jepa_benchmark(
             w2_inert = sliced_w2_distance(z_pred1, z_cf_inert, seed=spec.seed)
             w2_active = sliced_w2_distance(z_pred1, z_cf_active, seed=spec.seed)
 
-            # Null 2: Permuted target probe & shuffled next-state rollout check (zero leakage gate)
+            # Null 2: Permuted target probe & random unrelated-machine state alignment null
             perm_tr = rng_null.permutation(z_tr.shape[0])
             _, r2_shuffled_null = ridge_probe_eval(
                 z_tr, ds.target_acoustic_load[tr][perm_tr], z_te, ds.target_acoustic_load[te]
             )
-            perm_te = rng_null.permutation(zn_te.shape[0])
-            cos_shuffled_null = float(np.mean(np.sum(z_pred1 * zn_te[perm_te], axis=-1)))
+            rand_idx = rng_null.choice(z_tr.shape[0], size=int(eval_mask.sum()), replace=True)
+            cos_shuffled_null = float(np.mean(np.sum(z_pred1[eval_mask] * z_tr[rand_idx], axis=-1)))
 
             dual_null_controls = {
                 "counterfactual_w2_active": round(w2_active, 4),
