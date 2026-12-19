@@ -139,7 +139,13 @@ def chunk_streaming_false_alarms(
         raise ValueError("out-of-fold calibration needs at least 2 training clips")
 
     oof: List[np.ndarray] = []
-    for fold in (f for f in np.array_split(np.arange(n), min(n_folds, n)) if len(f)):
+    k_folds = min(n_folds, n)
+    fold_buckets: List[List[int]] = [[] for _ in range(k_folds)]
+    for dom_val in sorted(set(dom.tolist())):
+        dom_idx = np.flatnonzero(dom == dom_val)
+        for pos, idx in enumerate(dom_idx):
+            fold_buckets[pos % k_folds].append(int(idx))
+    for fold in (np.asarray(b, dtype=int) for b in fold_buckets if b):
         keep = np.ones(n, dtype=bool)
         keep[fold] = False
         q_rows = np.isin(c_clip, fold)
