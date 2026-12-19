@@ -407,7 +407,7 @@ def compute_oof_scores(detector, normal_mels: Iterable[np.ndarray]) -> np.ndarra
         # Ensure every training fold has >= 2 clips
         max_folds = min(max_folds, n)
 
-    folds = [f for f in np.array_split(np.arange(n), max_folds) if len(f) > 0]
+    folds = [np.arange(r, n, max_folds) for r in range(max_folds) if r < n]
     scores = np.empty(n, dtype=np.float64)
     for fold in folds:
         mask = np.ones(n, dtype=bool)
@@ -555,7 +555,7 @@ def compute_oof_chunk_scores(
     if isinstance(detector, GaussianDetector):
         max_folds = min(max_folds, n)
 
-    folds = [f for f in np.array_split(np.arange(n), max_folds) if len(f) > 0]
+    folds = [np.arange(r, n, max_folds) for r in range(max_folds) if r < n]
     chunk_scores: List[float] = []
     for fold in folds:
         mask = np.ones(n, dtype=bool)
