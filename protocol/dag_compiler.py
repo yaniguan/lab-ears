@@ -961,10 +961,13 @@ _VAGUE_QUANTITY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "vague_amount_quantifier",
         re.compile(
             r"\b(?:"
-            r"a\s+(?:splash|dash|pinch|drop|smidge|tad|bit|little|handful|sprinkle)\s+of|"
-            r"a\s+(?:splash|dash|pinch)\b|"
+            r"a\s+(?:splash|dash|pinch|drop|smidge|tad|bit|little|handful|sprinkle|scoop|dab)\s+of|"
+            r"a\s+(?:splash|dash|pinch|scoop|dab)\b|"
+            r"a\s+spatula\s+tip(?:\s+of)?|"
             r"(?:a\s+few|several|some)\s+drops?\b|"
-            r"a\s+(?:small|tiny|generous|moderate|suitable|appropriate)\s+(?:amount|volume|quantity)\b|"
+            r"a\s+(?:small|tiny|minimal|trace|liberal|generous|moderate|suitable|appropriate)\s+(?:amount|volume|quantity)\b|"
+            r"(?:enough|sufficient)\s+to\s+(?:cover|submerge|wet)\b|"
+            r"\b(?:to\s+taste|as\s+(?:needed|required)|q\.?s\.?|unmeasured)\b|"
             r"(?:add|dispense|pipette|transfer|aliquot|mix(?:\s+in)?|resuspend\s+in|dilute\s+with)\s+"
             r"(?:some|a\s+little|a\s+bit(?:\s+of)?|enough|sufficient|plenty\s+of)\b|"
             r"\bsome\s+(?:buffer|ethanol|water|pbs|tbs|media|medium|lysis\s+buffer|elution\s+buffer|"

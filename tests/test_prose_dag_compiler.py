@@ -1013,3 +1013,22 @@ def test_verifier_rejects_self_loop_dangling_endpoint_and_invalid_edge_kind() ->
     assert not report.ok
     codes = {v.code for v in report.violations}
     assert {"SELF_LOOP_EDGE", "DANGLING_EDGE_ENDPOINT", "INVALID_EDGE_KIND"} <= codes
+
+
+def test_expanded_vague_quantity_patterns_aligned_with_lexicon_v1() -> None:
+    from protocol.dag_compiler import VagueParameterRejectionRule
+
+    rule = VagueParameterRejectionRule()
+    for phrase in (
+        "Add a scoop of NaCl to Tube A.",
+        "Add a spatula tip of catalyst to Tube A.",
+        "Add a dab of oil.",
+        "Add a minimal amount of DMSO.",
+        "Add buffer enough to submerge the gel.",
+        "Top up water q.s. to 10 mL.",
+        "Add reagent as required.",
+        "Add unmeasured buffer.",
+    ):
+        viols = rule.scan_text(phrase)
+        assert viols, f"Missed vague phrase: {phrase}"
+        assert viols[0].code == "VAGUE_PARAMETER"
