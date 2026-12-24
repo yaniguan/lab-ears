@@ -200,13 +200,37 @@ Local 16 kHz real speech WAVs (e.g., LibriSpeech `CC-BY-4.0`) can be mixed direc
 
 ### Domain-Wise kNN and Frozen-Encoder Embeddings (`acoustic/domain_knn.py`, `acoustic/embedding_knn.py`, Issue #44)
 
-`domain_knn_scores` keeps one kNN memory bank per domain (`_source_` / `_target_` from the DCASE file name), divides each bank's mean kNN distance by the local kNN density of the matched bank members, and scores a clip as the minimum over domains, so the `10` target training clips are not drowned out by the `990` source clips. With one pooled bank and no density term it reproduces the committed `knn` detector. `chunk_streaming_false_alarms` calibrates a threshold on clip-grouped out-of-fold `2 s` chunks and reports false alarms per hour. `EmbeddingKNNDetector` / `BEATsKNNDetector` apply the `[300, 3400] Hz` pre-STFT notch to the waveform before a frozen encoder and record the retained band; BEATs needs `torch`, a local checkpoint and the upstream `BEATs.py`. No DCASE numbers for these arms are committed yet.
+`domain_knn_scores` keeps one kNN memory bank per domain (`_source_` / `_target_` from the DCASE file name), divides each bank's mean kNN distance by the local kNN density of the matched bank members, and scores a clip as the minimum over domains, so the `10` target training clips are not drowned out by the `990` source clips. With one pooled bank and no density term it reproduces the committed `knn` detector. `chunk_streaming_false_alarms` calibrates a threshold on clip-grouped out-of-fold `2 s` chunks and reports false alarms per hour. `EmbeddingKNNDetector` / `BEATsKNNDetector` apply the `[300, 3400] Hz` pre-STFT notch to the waveform before a frozen encoder and record the retained band; BEATs needs `torch`, a local checkpoint and the upstream `BEATs.py`. Only the log-mel arm has been run; no BEATs numbers are committed yet.
+
+**Log-mel arm (`results/dcase2023_domain_knn.json`, mean+std clip vectors, `k=5`, 1 CPU thread, 1,000 bootstrap resamples stratified by domain x label)**. The `pooled` arm reproduces every committed `knn` row in `results/dcase2023_cpu.json` to 4 decimals (checked by `tests/test_domain_knn_receipt.py`). Valve streaming uses the `oof_chunk_conformal` threshold over `9,000` out-of-fold `2 s` chunks (`q=0.99`).
+
+| Arm | Fullband H-mean [95% CI] | Speech-Dropped H-mean [95% CI] | Target AUC < 0.5 (Full / Drop) | Valve False Alarms / Hour (Full / Drop) |
+|---|---:|---:|---|---:|
+| `pooled` | 0.5025 [0.4613, 0.5371] | 0.4947 [0.4507, 0.5316] | fan, valve / fan, valve, bearing | 18.0 / 25.2 |
+| `domain_raw` | 0.5019 [0.4607, 0.5363] | 0.4915 [0.4467, 0.5285] | fan, valve / fan, valve, bearing | 18.0 / 25.2 |
+| `domain_density` | 0.5132 [0.4695, 0.5447] | 0.5015 [0.4582, 0.5331] | fan / fan, bearing | 36.0 / 7.2 |
+
+Outcome: inconclusive, not a positive result. `domain_density` raises the harmonic mean by about `0.01` in both modes, but its speech-dropped CI lower bound (`0.4582`) is below the pooled `knn` value `0.4947`, and both CIs overlap the pooled arm. Valve is the only machine whose target AUC moves above chance (`0.4520 -> 0.5248` fullband, `0.4704 -> 0.5436` speech-dropped), so the kill criterion of issue #50 is not met either. Fan target AUC stays below chance in every arm (`0.4272` / `0.4240`), and bearing speech-dropped target AUC falls (`0.4628 -> 0.4480`). All arms remain below the best CPU baselines (`autoencoder` `0.5617` fullband, `gaussian` `0.5449` dropped). Speech-dropped valve false alarms drop from `25.2` to `7.2` per hour (`2 / 900` chunks, vs `gaussian` `43.2`), but fullband valve false alarms double (`18.0 -> 36.0`).
 
 ```bash
 python scripts/benchmark_domain_knn.py --data data/dcase2023 --out results/dcase2023_domain_knn.json
 python scripts/extract_beats_embeddings.py --encoder beats --checkpoint BEATs_iter3_AS2M.pt --device cuda \
     --chunk-machines valve --out data/embeddings/beats_iter3
 python scripts/benchmark_domain_knn.py --embeddings data/embeddings/beats_iter3 --out results/dcase2023_beats_domain_knn.json
+```
+
+### Fan Below-Chance Diagnostics (`results/dcase2023_fan_diagnostics.json`, Issue #49)
+
+`scripts/diagnose_fan.py` breaks down fan on the DCASE 2023 Task 2 development set (`1,000` train and `200` test clips) by mel band, by the `m-n` attribute in the file names, and by ConvNeXt branch.
+
+- **Band.** The separable fan evidence is low frequency. In fullband mode the best single band for source AUC is band `10` (`372.3` Hz, `0.8488`), and bands `3`-`11` (`86.3`-`458.7` Hz) reach `>= 0.60`. Under the speech-band drop, the best retained band is band `4` (`149.7` Hz, `0.79`), and retained bands `3`-`6` (`86.3`-`254.5` Hz) and `54`-`57` (`4979.5`-`6194.4` Hz) reach `>= 0.60`. The positive and negative score directions are chosen on the test labels, so these per-band values are optimistic upper bounds. The label-free absolute-deviation score peaks at band `55` (`5437.4` Hz, `0.6016`). Because a retained band reaches fan source AUC `0.79`, above the `0.60` success threshold, the kill criterion (no retained band above `0.55`) is not met.
+- **Attribute.** The inversion is concentrated in one source attribute. Fullband pooled-kNN AUC within attribute is `0.5655` for `m-n=W` but `0.1631` for `m-n=X`; speech-dropped it is `0.5258` and `0.3156`. Restricting each clip's kNN bank to clips with the same attribute leaves the source AUC unchanged (`0.4036` fullband, `0.4832` speech-dropped), so the below-chance ranking is not caused by cross-attribute neighbours.
+- **ConvNeXt branch (1-epoch CPU probe, fan fullband, seed `0`).** Fused source AUC is `0.3052` with both branches, `0.4980` with the instance-normalized branch only, and `0.2620` with the global-normalized branch only. The inversion follows the global-normalized branch, not the per-clip instance-normalized branch. This is a short probe, not the `25`-epoch, 3-seed GPU training behind `results/dcase2023_convnext_gpu.json`.
+- **Low-band re-score.** Scoring with the mean signed z-score of clip-mean log-mel energy over retained bands `0`-`6` (`[0, 255]` Hz) on the speech-dropped front end gives fan `auc_source` `0.6832`, `auc_target` `0.8304`, `pauc` `0.5532`. Used for all three machines the harmonic mean is `0.5331`, below the committed best speech-dropped `0.5449`; used for fan only, with `gaussian` kept for valve and bearing, it is `0.6030`. The band block and the upward direction were identified on the same fan test clips, so this is not a held-out result, and the feature is not wired into the detectors.
+
+```bash
+python scripts/diagnose_fan.py --data data/dcase2023 --out results/dcase2023_fan_diagnostics.json
+python scripts/diagnose_fan.py --data data/dcase2023 --convnext-epochs 1 --threads 2 --out results/dcase2023_fan_diagnostics.json
 ```
 
 ### Instrument Controller Event-to-Acoustic Alignment Pipeline (`acoustic/instrument_log_pipeline.py`)
