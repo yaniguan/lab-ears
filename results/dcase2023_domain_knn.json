@@ -1,0 +1,306 @@
+{
+  "issue": 44,
+  "dataset": "DCASE 2023 Task 2 dev (Zenodo 7882613, CC BY 4.0)",
+  "k": 5,
+  "bootstrap_samples": 1000,
+  "committed_baselines": {
+    "autoencoder_fullband_hmean": 0.5617,
+    "gaussian_speech_dropped_hmean": 0.5449,
+    "valve_gaussian_streaming_false_alarms_per_hour": 43.2
+  },
+  "features": "logmel_mean_std",
+  "fullband": {
+    "pooled": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.4036,
+          "auc_target": 0.4612,
+          "pauc": 0.5174
+        },
+        "valve": {
+          "auc_source": 0.5848,
+          "auc_target": 0.452,
+          "pauc": 0.4911
+        },
+        "bearing": {
+          "auc_source": 0.6608,
+          "auc_target": 0.5128,
+          "pauc": 0.5232
+        }
+      },
+      "hmean": 0.5025,
+      "hmean_bootstrap_95_ci": [
+        0.4613,
+        0.5371
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan",
+        "valve"
+      ]
+    },
+    "domain_raw": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.4036,
+          "auc_target": 0.4616,
+          "pauc": 0.5189
+        },
+        "valve": {
+          "auc_source": 0.588,
+          "auc_target": 0.4508,
+          "pauc": 0.4911
+        },
+        "bearing": {
+          "auc_source": 0.6604,
+          "auc_target": 0.5052,
+          "pauc": 0.5232
+        }
+      },
+      "hmean": 0.5019,
+      "hmean_bootstrap_95_ci": [
+        0.4607,
+        0.5363
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan",
+        "valve"
+      ]
+    },
+    "domain_density": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.418,
+          "auc_target": 0.4272,
+          "pauc": 0.4947
+        },
+        "valve": {
+          "auc_source": 0.5572,
+          "auc_target": 0.5248,
+          "pauc": 0.5142
+        },
+        "bearing": {
+          "auc_source": 0.6944,
+          "auc_target": 0.5456,
+          "pauc": 0.5368
+        }
+      },
+      "hmean": 0.5132,
+      "hmean_bootstrap_95_ci": [
+        0.4695,
+        0.5447
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan"
+      ]
+    },
+    "train_counts": {
+      "fan": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      },
+      "valve": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      },
+      "bearing": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      }
+    },
+    "streaming": {
+      "valve": {
+        "pooled": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 13.859397,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 5,
+          "normal_chunk_fpr": 0.0056,
+          "false_alarms_per_hour": 18.0,
+          "streaming_pauc": 0.5021
+        },
+        "domain_raw": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 13.855604,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 5,
+          "normal_chunk_fpr": 0.0056,
+          "false_alarms_per_hour": 18.0,
+          "streaming_pauc": 0.5021
+        },
+        "domain_density": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 1.746496,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 10,
+          "normal_chunk_fpr": 0.0111,
+          "false_alarms_per_hour": 36.0,
+          "streaming_pauc": 0.4968
+        },
+        "chunk_feature_ms_mean": 0.784,
+        "window_s": 2.0,
+        "hop_s": 1.0
+      }
+    }
+  },
+  "speech_dropped": {
+    "pooled": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.4832,
+          "auc_target": 0.4012,
+          "pauc": 0.5016
+        },
+        "valve": {
+          "auc_source": 0.6348,
+          "auc_target": 0.4704,
+          "pauc": 0.5
+        },
+        "bearing": {
+          "auc_source": 0.5432,
+          "auc_target": 0.4628,
+          "pauc": 0.5174
+        }
+      },
+      "hmean": 0.4947,
+      "hmean_bootstrap_95_ci": [
+        0.4507,
+        0.5316
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan",
+        "valve",
+        "bearing"
+      ]
+    },
+    "domain_raw": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.4832,
+          "auc_target": 0.3928,
+          "pauc": 0.5026
+        },
+        "valve": {
+          "auc_source": 0.6316,
+          "auc_target": 0.4632,
+          "pauc": 0.5
+        },
+        "bearing": {
+          "auc_source": 0.5412,
+          "auc_target": 0.4576,
+          "pauc": 0.5174
+        }
+      },
+      "hmean": 0.4915,
+      "hmean_bootstrap_95_ci": [
+        0.4467,
+        0.5285
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan",
+        "valve",
+        "bearing"
+      ]
+    },
+    "domain_density": {
+      "per_machine": {
+        "fan": {
+          "auc_source": 0.422,
+          "auc_target": 0.424,
+          "pauc": 0.4995
+        },
+        "valve": {
+          "auc_source": 0.662,
+          "auc_target": 0.5436,
+          "pauc": 0.5295
+        },
+        "bearing": {
+          "auc_source": 0.5632,
+          "auc_target": 0.448,
+          "pauc": 0.5074
+        }
+      },
+      "hmean": 0.5015,
+      "hmean_bootstrap_95_ci": [
+        0.4582,
+        0.5331
+      ],
+      "machines_with_target_auc_below_0_5": [
+        "fan",
+        "bearing"
+      ]
+    },
+    "train_counts": {
+      "fan": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      },
+      "valve": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      },
+      "bearing": {
+        "n_train_source": 990,
+        "n_train_target": 10,
+        "n_test": 200
+      }
+    },
+    "streaming": {
+      "valve": {
+        "pooled": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 7.287676,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 7,
+          "normal_chunk_fpr": 0.0078,
+          "false_alarms_per_hour": 25.2,
+          "streaming_pauc": 0.5084
+        },
+        "domain_raw": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 7.291194,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 7,
+          "normal_chunk_fpr": 0.0078,
+          "false_alarms_per_hour": 25.2,
+          "streaming_pauc": 0.5084
+        },
+        "domain_density": {
+          "calibration_mode": "oof_chunk_conformal",
+          "calibration_quantile": 0.99,
+          "target_chunk_fpr": 0.01,
+          "calibration_chunks": 9000,
+          "streaming_threshold": 1.966586,
+          "normal_chunks_total": 900,
+          "false_alarm_chunks": 2,
+          "normal_chunk_fpr": 0.0022,
+          "false_alarms_per_hour": 7.2,
+          "streaming_pauc": 0.5353
+        },
+        "chunk_feature_ms_mean": 1.377,
+        "window_s": 2.0,
+        "hop_s": 1.0
+      }
+    }
+  },
+  "elapsed_s": 322.8
+}

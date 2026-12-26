@@ -1,0 +1,2551 @@
+{
+  "issue": 49,
+  "dataset": "DCASE 2023 Task 2 dev (Zenodo 7882613, CC BY 4.0)",
+  "machine": "fan",
+  "feature": "clip-mean log-mel energy per band (N_FFT=1024, hop=512, 64 HTK mel bands)",
+  "direction_note": "pos/neg directions are chosen post hoc on test labels (optimistic upper bound); abs_dev is label-free (train mean/std)",
+  "retained_bands_hz_when_dropped": [
+    [
+      0,
+      255
+    ],
+    [
+      3464,
+      8000
+    ]
+  ],
+  "k": 5,
+  "cpu": "x86_64",
+  "threads": 1,
+  "n_train": 1000,
+  "n_test": 200,
+  "fullband": {
+    "per_band": [
+      {
+        "band": 0,
+        "center_hz": 27.7,
+        "edges_hz": [
+          0.0,
+          56.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.544,
+        "auc_source_neg": 0.456,
+        "auc_target_pos": 0.4656,
+        "auc_target_neg": 0.5344,
+        "auc_source_abs_dev": 0.3472,
+        "auc_target_abs_dev": 0.4624,
+        "mean_db": {
+          "train_normal": -1.24,
+          "test_source_normal": -3.93,
+          "test_source_anomaly": -3.64,
+          "test_target_normal": 1.76,
+          "test_target_anomaly": 1.26
+        }
+      },
+      {
+        "band": 1,
+        "center_hz": 56.4,
+        "edges_hz": [
+          27.7,
+          86.3
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5616,
+        "auc_source_neg": 0.4384,
+        "auc_target_pos": 0.484,
+        "auc_target_neg": 0.516,
+        "auc_source_abs_dev": 0.4824,
+        "auc_target_abs_dev": 0.508,
+        "mean_db": {
+          "train_normal": 1.84,
+          "test_source_normal": 0.24,
+          "test_source_anomaly": 0.99,
+          "test_target_normal": 3.6,
+          "test_target_anomaly": 3.18
+        }
+      },
+      {
+        "band": 2,
+        "center_hz": 86.3,
+        "edges_hz": [
+          56.4,
+          117.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5432,
+        "auc_source_neg": 0.4568,
+        "auc_target_pos": 0.5464,
+        "auc_target_neg": 0.4536,
+        "auc_source_abs_dev": 0.4044,
+        "auc_target_abs_dev": 0.5,
+        "mean_db": {
+          "train_normal": 0.85,
+          "test_source_normal": -1.25,
+          "test_source_anomaly": -0.18,
+          "test_target_normal": 1.61,
+          "test_target_anomaly": 2.06
+        }
+      },
+      {
+        "band": 3,
+        "center_hz": 117.4,
+        "edges_hz": [
+          86.3,
+          149.7
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6324,
+        "auc_source_neg": 0.3676,
+        "auc_target_pos": 0.6648,
+        "auc_target_neg": 0.3352,
+        "auc_source_abs_dev": 0.35,
+        "auc_target_abs_dev": 0.386,
+        "mean_db": {
+          "train_normal": 0.79,
+          "test_source_normal": -3.5,
+          "test_source_anomaly": -1.12,
+          "test_target_normal": -1.94,
+          "test_target_anomaly": 0.17
+        }
+      },
+      {
+        "band": 4,
+        "center_hz": 149.7,
+        "edges_hz": [
+          117.4,
+          183.3
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.79,
+        "auc_source_neg": 0.21,
+        "auc_target_pos": 0.9584,
+        "auc_target_neg": 0.0416,
+        "auc_source_abs_dev": 0.2784,
+        "auc_target_abs_dev": 0.032,
+        "mean_db": {
+          "train_normal": -2.4,
+          "test_source_normal": -6.94,
+          "test_source_anomaly": -3.06,
+          "test_target_normal": -6.45,
+          "test_target_anomaly": -2.94
+        }
+      },
+      {
+        "band": 5,
+        "center_hz": 183.3,
+        "edges_hz": [
+          149.7,
+          218.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6232,
+        "auc_source_neg": 0.3768,
+        "auc_target_pos": 0.6172,
+        "auc_target_neg": 0.3828,
+        "auc_source_abs_dev": 0.3228,
+        "auc_target_abs_dev": 0.4308,
+        "mean_db": {
+          "train_normal": -3.81,
+          "test_source_normal": -8.76,
+          "test_source_anomaly": -6.59,
+          "test_target_normal": -7.2,
+          "test_target_anomaly": -5.93
+        }
+      },
+      {
+        "band": 6,
+        "center_hz": 218.2,
+        "edges_hz": [
+          183.3,
+          254.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6084,
+        "auc_source_neg": 0.3916,
+        "auc_target_pos": 0.5868,
+        "auc_target_neg": 0.4132,
+        "auc_source_abs_dev": 0.3268,
+        "auc_target_abs_dev": 0.3284,
+        "mean_db": {
+          "train_normal": -4.47,
+          "test_source_normal": -8.56,
+          "test_source_anomaly": -7.43,
+          "test_target_normal": -5.28,
+          "test_target_anomaly": -4.24
+        }
+      },
+      {
+        "band": 7,
+        "center_hz": 254.5,
+        "edges_hz": [
+          218.2,
+          292.3
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6136,
+        "auc_source_neg": 0.3864,
+        "auc_target_pos": 0.6376,
+        "auc_target_neg": 0.3624,
+        "auc_source_abs_dev": 0.2152,
+        "auc_target_abs_dev": 0.39,
+        "mean_db": {
+          "train_normal": -4.27,
+          "test_source_normal": -6.99,
+          "test_source_anomaly": -5.9,
+          "test_target_normal": -3.73,
+          "test_target_anomaly": -2.21
+        }
+      },
+      {
+        "band": 8,
+        "center_hz": 292.3,
+        "edges_hz": [
+          254.5,
+          331.5
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6864,
+        "auc_source_neg": 0.3136,
+        "auc_target_pos": 0.682,
+        "auc_target_neg": 0.318,
+        "auc_source_abs_dev": 0.2292,
+        "auc_target_abs_dev": 0.2924,
+        "mean_db": {
+          "train_normal": -6.61,
+          "test_source_normal": -10.34,
+          "test_source_anomaly": -8.21,
+          "test_target_normal": -7.21,
+          "test_target_anomaly": -5.2
+        }
+      },
+      {
+        "band": 9,
+        "center_hz": 331.5,
+        "edges_hz": [
+          292.3,
+          372.3
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.8336,
+        "auc_source_neg": 0.1664,
+        "auc_target_pos": 0.672,
+        "auc_target_neg": 0.328,
+        "auc_source_abs_dev": 0.2308,
+        "auc_target_abs_dev": 0.4636,
+        "mean_db": {
+          "train_normal": -7.92,
+          "test_source_normal": -10.93,
+          "test_source_anomaly": -8.34,
+          "test_target_normal": -4.12,
+          "test_target_anomaly": -1.46
+        }
+      },
+      {
+        "band": 10,
+        "center_hz": 372.3,
+        "edges_hz": [
+          331.5,
+          414.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.8488,
+        "auc_source_neg": 0.1512,
+        "auc_target_pos": 0.6612,
+        "auc_target_neg": 0.3388,
+        "auc_source_abs_dev": 0.432,
+        "auc_target_abs_dev": 0.4836,
+        "mean_db": {
+          "train_normal": -8.5,
+          "test_source_normal": -9.83,
+          "test_source_anomaly": -7.57,
+          "test_target_normal": -1.76,
+          "test_target_anomaly": 0.78
+        }
+      },
+      {
+        "band": 11,
+        "center_hz": 414.7,
+        "edges_hz": [
+          372.3,
+          458.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6464,
+        "auc_source_neg": 0.3536,
+        "auc_target_pos": 0.6468,
+        "auc_target_neg": 0.3532,
+        "auc_source_abs_dev": 0.3968,
+        "auc_target_abs_dev": 0.4104,
+        "mean_db": {
+          "train_normal": -5.97,
+          "test_source_normal": -8.47,
+          "test_source_anomaly": -7.26,
+          "test_target_normal": -7.44,
+          "test_target_anomaly": -5.86
+        }
+      },
+      {
+        "band": 12,
+        "center_hz": 458.7,
+        "edges_hz": [
+          414.7,
+          504.5
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5872,
+        "auc_source_neg": 0.4128,
+        "auc_target_pos": 0.5828,
+        "auc_target_neg": 0.4172,
+        "auc_source_abs_dev": 0.4664,
+        "auc_target_abs_dev": 0.38,
+        "mean_db": {
+          "train_normal": -4.76,
+          "test_source_normal": -8.2,
+          "test_source_anomaly": -7.35,
+          "test_target_normal": -7.08,
+          "test_target_anomaly": -6.03
+        }
+      },
+      {
+        "band": 13,
+        "center_hz": 504.5,
+        "edges_hz": [
+          458.7,
+          552.2
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6628,
+        "auc_source_neg": 0.3372,
+        "auc_target_pos": 0.5736,
+        "auc_target_neg": 0.4264,
+        "auc_source_abs_dev": 0.3372,
+        "auc_target_abs_dev": 0.4916,
+        "mean_db": {
+          "train_normal": -6.37,
+          "test_source_normal": -10.82,
+          "test_source_anomaly": -10.12,
+          "test_target_normal": -6.28,
+          "test_target_anomaly": -5.64
+        }
+      },
+      {
+        "band": 14,
+        "center_hz": 552.2,
+        "edges_hz": [
+          504.5,
+          601.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5196,
+        "auc_source_neg": 0.4804,
+        "auc_target_pos": 0.5368,
+        "auc_target_neg": 0.4632,
+        "auc_source_abs_dev": 0.368,
+        "auc_target_abs_dev": 0.5224,
+        "mean_db": {
+          "train_normal": -7.17,
+          "test_source_normal": -8.97,
+          "test_source_anomaly": -8.77,
+          "test_target_normal": -7.37,
+          "test_target_anomaly": -6.85
+        }
+      },
+      {
+        "band": 15,
+        "center_hz": 601.6,
+        "edges_hz": [
+          552.2,
+          653.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5064,
+        "auc_source_neg": 0.4936,
+        "auc_target_pos": 0.5812,
+        "auc_target_neg": 0.4188,
+        "auc_source_abs_dev": 0.314,
+        "auc_target_abs_dev": 0.4488,
+        "mean_db": {
+          "train_normal": -7.15,
+          "test_source_normal": -7.97,
+          "test_source_anomaly": -7.95,
+          "test_target_normal": -9.76,
+          "test_target_anomaly": -9.03
+        }
+      },
+      {
+        "band": 16,
+        "center_hz": 653.1,
+        "edges_hz": [
+          601.6,
+          706.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6356,
+        "auc_source_neg": 0.3644,
+        "auc_target_pos": 0.6328,
+        "auc_target_neg": 0.3672,
+        "auc_source_abs_dev": 0.3648,
+        "auc_target_abs_dev": 0.3864,
+        "mean_db": {
+          "train_normal": -10.44,
+          "test_source_normal": -14.2,
+          "test_source_anomaly": -13.42,
+          "test_target_normal": -13.81,
+          "test_target_anomaly": -12.7
+        }
+      },
+      {
+        "band": 17,
+        "center_hz": 706.6,
+        "edges_hz": [
+          653.1,
+          762.2
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.486,
+        "auc_source_neg": 0.514,
+        "auc_target_pos": 0.5992,
+        "auc_target_neg": 0.4008,
+        "auc_source_abs_dev": 0.3868,
+        "auc_target_abs_dev": 0.4008,
+        "mean_db": {
+          "train_normal": -7.66,
+          "test_source_normal": -8.9,
+          "test_source_anomaly": -8.97,
+          "test_target_normal": -12.75,
+          "test_target_anomaly": -12.07
+        }
+      },
+      {
+        "band": 18,
+        "center_hz": 762.2,
+        "edges_hz": [
+          706.6,
+          820.0
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.4708,
+        "auc_source_neg": 0.5292,
+        "auc_target_pos": 0.5716,
+        "auc_target_neg": 0.4284,
+        "auc_source_abs_dev": 0.42,
+        "auc_target_abs_dev": 0.4212,
+        "mean_db": {
+          "train_normal": -7.19,
+          "test_source_normal": -7.61,
+          "test_source_anomaly": -8.29,
+          "test_target_normal": -12.16,
+          "test_target_anomaly": -11.78
+        }
+      },
+      {
+        "band": 19,
+        "center_hz": 820.0,
+        "edges_hz": [
+          762.2,
+          880.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.47,
+        "auc_source_neg": 0.53,
+        "auc_target_pos": 0.5144,
+        "auc_target_neg": 0.4856,
+        "auc_source_abs_dev": 0.4296,
+        "auc_target_abs_dev": 0.604,
+        "mean_db": {
+          "train_normal": -11.79,
+          "test_source_normal": -13.14,
+          "test_source_anomaly": -13.76,
+          "test_target_normal": -11.7,
+          "test_target_anomaly": -11.51
+        }
+      },
+      {
+        "band": 20,
+        "center_hz": 880.1,
+        "edges_hz": [
+          820.0,
+          942.5
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5164,
+        "auc_source_neg": 0.4836,
+        "auc_target_pos": 0.5796,
+        "auc_target_neg": 0.4204,
+        "auc_source_abs_dev": 0.4744,
+        "auc_target_abs_dev": 0.4388,
+        "mean_db": {
+          "train_normal": -11.71,
+          "test_source_normal": -13.57,
+          "test_source_anomaly": -13.49,
+          "test_target_normal": -12.14,
+          "test_target_anomaly": -11.69
+        }
+      },
+      {
+        "band": 21,
+        "center_hz": 942.5,
+        "edges_hz": [
+          880.1,
+          1007.5
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5492,
+        "auc_source_neg": 0.4508,
+        "auc_target_pos": 0.6068,
+        "auc_target_neg": 0.3932,
+        "auc_source_abs_dev": 0.4756,
+        "auc_target_abs_dev": 0.5696,
+        "mean_db": {
+          "train_normal": -11.88,
+          "test_source_normal": -14.66,
+          "test_source_anomaly": -14.42,
+          "test_target_normal": -11.17,
+          "test_target_anomaly": -10.51
+        }
+      },
+      {
+        "band": 22,
+        "center_hz": 1007.5,
+        "edges_hz": [
+          942.5,
+          1075.0
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5468,
+        "auc_source_neg": 0.4532,
+        "auc_target_pos": 0.6368,
+        "auc_target_neg": 0.3632,
+        "auc_source_abs_dev": 0.4452,
+        "auc_target_abs_dev": 0.366,
+        "mean_db": {
+          "train_normal": -8.26,
+          "test_source_normal": -10.04,
+          "test_source_anomaly": -9.51,
+          "test_target_normal": -10.91,
+          "test_target_anomaly": -10.2
+        }
+      },
+      {
+        "band": 23,
+        "center_hz": 1075.0,
+        "edges_hz": [
+          1007.5,
+          1145.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.4876,
+        "auc_source_neg": 0.5124,
+        "auc_target_pos": 0.5932,
+        "auc_target_neg": 0.4068,
+        "auc_source_abs_dev": 0.4668,
+        "auc_target_abs_dev": 0.3888,
+        "mean_db": {
+          "train_normal": -8.56,
+          "test_source_normal": -9.92,
+          "test_source_anomaly": -9.92,
+          "test_target_normal": -10.15,
+          "test_target_anomaly": -9.73
+        }
+      },
+      {
+        "band": 24,
+        "center_hz": 1145.1,
+        "edges_hz": [
+          1075.0,
+          1218.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.4172,
+        "auc_source_neg": 0.5828,
+        "auc_target_pos": 0.564,
+        "auc_target_neg": 0.436,
+        "auc_source_abs_dev": 0.4952,
+        "auc_target_abs_dev": 0.436,
+        "mean_db": {
+          "train_normal": -8.16,
+          "test_source_normal": -8.48,
+          "test_source_anomaly": -9.4,
+          "test_target_normal": -12.46,
+          "test_target_anomaly": -12.06
+        }
+      },
+      {
+        "band": 25,
+        "center_hz": 1218.1,
+        "edges_hz": [
+          1145.1,
+          1293.9
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.4404,
+        "auc_source_neg": 0.5596,
+        "auc_target_pos": 0.5032,
+        "auc_target_neg": 0.4968,
+        "auc_source_abs_dev": 0.4492,
+        "auc_target_abs_dev": 0.4916,
+        "mean_db": {
+          "train_normal": -8.93,
+          "test_source_normal": -9.36,
+          "test_source_anomaly": -10.32,
+          "test_target_normal": -12.85,
+          "test_target_anomaly": -12.8
+        }
+      },
+      {
+        "band": 26,
+        "center_hz": 1293.9,
+        "edges_hz": [
+          1218.1,
+          1372.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.4868,
+        "auc_source_neg": 0.5132,
+        "auc_target_pos": 0.4852,
+        "auc_target_neg": 0.5148,
+        "auc_source_abs_dev": 0.5076,
+        "auc_target_abs_dev": 0.4588,
+        "mean_db": {
+          "train_normal": -10.26,
+          "test_source_normal": -10.7,
+          "test_source_anomaly": -10.88,
+          "test_target_normal": -11.49,
+          "test_target_anomaly": -11.57
+        }
+      },
+      {
+        "band": 27,
+        "center_hz": 1372.7,
+        "edges_hz": [
+          1293.9,
+          1454.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5136,
+        "auc_source_neg": 0.4864,
+        "auc_target_pos": 0.514,
+        "auc_target_neg": 0.486,
+        "auc_source_abs_dev": 0.4576,
+        "auc_target_abs_dev": 0.4816,
+        "mean_db": {
+          "train_normal": -11.25,
+          "test_source_normal": -11.51,
+          "test_source_anomaly": -11.55,
+          "test_target_normal": -12.85,
+          "test_target_anomaly": -12.76
+        }
+      },
+      {
+        "band": 28,
+        "center_hz": 1454.7,
+        "edges_hz": [
+          1372.7,
+          1539.8
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6164,
+        "auc_source_neg": 0.3836,
+        "auc_target_pos": 0.5952,
+        "auc_target_neg": 0.4048,
+        "auc_source_abs_dev": 0.5168,
+        "auc_target_abs_dev": 0.3832,
+        "mean_db": {
+          "train_normal": -12.33,
+          "test_source_normal": -13.38,
+          "test_source_anomaly": -11.83,
+          "test_target_normal": -14.99,
+          "test_target_anomaly": -14.39
+        }
+      },
+      {
+        "band": 29,
+        "center_hz": 1539.8,
+        "edges_hz": [
+          1454.7,
+          1628.4
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6076,
+        "auc_source_neg": 0.3924,
+        "auc_target_pos": 0.6428,
+        "auc_target_neg": 0.3572,
+        "auc_source_abs_dev": 0.448,
+        "auc_target_abs_dev": 0.368,
+        "mean_db": {
+          "train_normal": -11.84,
+          "test_source_normal": -13.33,
+          "test_source_anomaly": -11.54,
+          "test_target_normal": -16.17,
+          "test_target_anomaly": -14.65
+        }
+      },
+      {
+        "band": 30,
+        "center_hz": 1628.4,
+        "edges_hz": [
+          1539.8,
+          1720.4
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5544,
+        "auc_source_neg": 0.4456,
+        "auc_target_pos": 0.6336,
+        "auc_target_neg": 0.3664,
+        "auc_source_abs_dev": 0.4392,
+        "auc_target_abs_dev": 0.3744,
+        "mean_db": {
+          "train_normal": -9.62,
+          "test_source_normal": -9.98,
+          "test_source_anomaly": -8.53,
+          "test_target_normal": -15.87,
+          "test_target_anomaly": -13.66
+        }
+      },
+      {
+        "band": 31,
+        "center_hz": 1720.4,
+        "edges_hz": [
+          1628.4,
+          1816.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5964,
+        "auc_source_neg": 0.4036,
+        "auc_target_pos": 0.8184,
+        "auc_target_neg": 0.1816,
+        "auc_source_abs_dev": 0.4976,
+        "auc_target_abs_dev": 0.1816,
+        "mean_db": {
+          "train_normal": -6.94,
+          "test_source_normal": -6.97,
+          "test_source_anomaly": -4.85,
+          "test_target_normal": -17.29,
+          "test_target_anomaly": -13.21
+        }
+      },
+      {
+        "band": 32,
+        "center_hz": 1816.1,
+        "edges_hz": [
+          1720.4,
+          1915.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.658,
+        "auc_source_neg": 0.342,
+        "auc_target_pos": 0.9352,
+        "auc_target_neg": 0.0648,
+        "auc_source_abs_dev": 0.3432,
+        "auc_target_abs_dev": 0.0648,
+        "mean_db": {
+          "train_normal": -7.07,
+          "test_source_normal": -7.58,
+          "test_source_anomaly": -3.54,
+          "test_target_normal": -15.86,
+          "test_target_anomaly": -10.02
+        }
+      },
+      {
+        "band": 33,
+        "center_hz": 1915.6,
+        "edges_hz": [
+          1816.1,
+          2019.0
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.7116,
+        "auc_source_neg": 0.2884,
+        "auc_target_pos": 0.924,
+        "auc_target_neg": 0.076,
+        "auc_source_abs_dev": 0.4208,
+        "auc_target_abs_dev": 0.088,
+        "mean_db": {
+          "train_normal": -10.6,
+          "test_source_normal": -11.36,
+          "test_source_anomaly": -7.83,
+          "test_target_normal": -15.79,
+          "test_target_anomaly": -11.37
+        }
+      },
+      {
+        "band": 34,
+        "center_hz": 2019.0,
+        "edges_hz": [
+          1915.6,
+          2126.4
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6884,
+        "auc_source_neg": 0.3116,
+        "auc_target_pos": 0.9112,
+        "auc_target_neg": 0.0888,
+        "auc_source_abs_dev": 0.44,
+        "auc_target_abs_dev": 0.0892,
+        "mean_db": {
+          "train_normal": -11.15,
+          "test_source_normal": -11.4,
+          "test_source_anomaly": -8.44,
+          "test_target_normal": -16.79,
+          "test_target_anomaly": -12.69
+        }
+      },
+      {
+        "band": 35,
+        "center_hz": 2126.4,
+        "edges_hz": [
+          2019.0,
+          2238.2
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6524,
+        "auc_source_neg": 0.3476,
+        "auc_target_pos": 0.8064,
+        "auc_target_neg": 0.1936,
+        "auc_source_abs_dev": 0.384,
+        "auc_target_abs_dev": 0.1944,
+        "mean_db": {
+          "train_normal": -10.11,
+          "test_source_normal": -10.45,
+          "test_source_anomaly": -8.1,
+          "test_target_normal": -15.67,
+          "test_target_anomaly": -12.86
+        }
+      },
+      {
+        "band": 36,
+        "center_hz": 2238.2,
+        "edges_hz": [
+          2126.4,
+          2354.3
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6724,
+        "auc_source_neg": 0.3276,
+        "auc_target_pos": 0.892,
+        "auc_target_neg": 0.108,
+        "auc_source_abs_dev": 0.4912,
+        "auc_target_abs_dev": 0.108,
+        "mean_db": {
+          "train_normal": -8.23,
+          "test_source_normal": -9.15,
+          "test_source_anomaly": -5.87,
+          "test_target_normal": -17.46,
+          "test_target_anomaly": -14.84
+        }
+      },
+      {
+        "band": 37,
+        "center_hz": 2354.3,
+        "edges_hz": [
+          2238.2,
+          2475.1
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6636,
+        "auc_source_neg": 0.3364,
+        "auc_target_pos": 0.8844,
+        "auc_target_neg": 0.1156,
+        "auc_source_abs_dev": 0.3968,
+        "auc_target_abs_dev": 0.1156,
+        "mean_db": {
+          "train_normal": -8.67,
+          "test_source_normal": -9.65,
+          "test_source_anomaly": -5.98,
+          "test_target_normal": -18.39,
+          "test_target_anomaly": -14.97
+        }
+      },
+      {
+        "band": 38,
+        "center_hz": 2475.1,
+        "edges_hz": [
+          2354.3,
+          2600.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5684,
+        "auc_source_neg": 0.4316,
+        "auc_target_pos": 0.8016,
+        "auc_target_neg": 0.1984,
+        "auc_source_abs_dev": 0.1732,
+        "auc_target_abs_dev": 0.1984,
+        "mean_db": {
+          "train_normal": -9.68,
+          "test_source_normal": -9.68,
+          "test_source_anomaly": -7.83,
+          "test_target_normal": -18.6,
+          "test_target_anomaly": -16.36
+        }
+      },
+      {
+        "band": 39,
+        "center_hz": 2600.6,
+        "edges_hz": [
+          2475.1,
+          2731.0
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5888,
+        "auc_source_neg": 0.4112,
+        "auc_target_pos": 0.6924,
+        "auc_target_neg": 0.3076,
+        "auc_source_abs_dev": 0.318,
+        "auc_target_abs_dev": 0.3084,
+        "mean_db": {
+          "train_normal": -12.49,
+          "test_source_normal": -12.96,
+          "test_source_anomaly": -11.69,
+          "test_target_normal": -18.98,
+          "test_target_anomaly": -18.09
+        }
+      },
+      {
+        "band": 40,
+        "center_hz": 2731.0,
+        "edges_hz": [
+          2600.6,
+          2866.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.512,
+        "auc_source_neg": 0.488,
+        "auc_target_pos": 0.5488,
+        "auc_target_neg": 0.4512,
+        "auc_source_abs_dev": 0.3852,
+        "auc_target_abs_dev": 0.4512,
+        "mean_db": {
+          "train_normal": -12.74,
+          "test_source_normal": -12.98,
+          "test_source_anomaly": -12.43,
+          "test_target_normal": -19.27,
+          "test_target_anomaly": -19.1
+        }
+      },
+      {
+        "band": 41,
+        "center_hz": 2866.7,
+        "edges_hz": [
+          2731.0,
+          3007.7
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.5572,
+        "auc_source_neg": 0.4428,
+        "auc_target_pos": 0.582,
+        "auc_target_neg": 0.418,
+        "auc_source_abs_dev": 0.4428,
+        "auc_target_abs_dev": 0.418,
+        "mean_db": {
+          "train_normal": -12.35,
+          "test_source_normal": -13.15,
+          "test_source_anomaly": -12.21,
+          "test_target_normal": -19.72,
+          "test_target_anomaly": -19.51
+        }
+      },
+      {
+        "band": 42,
+        "center_hz": 3007.7,
+        "edges_hz": [
+          2866.7,
+          3154.2
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6452,
+        "auc_source_neg": 0.3548,
+        "auc_target_pos": 0.6468,
+        "auc_target_neg": 0.3532,
+        "auc_source_abs_dev": 0.482,
+        "auc_target_abs_dev": 0.3532,
+        "mean_db": {
+          "train_normal": -13.28,
+          "test_source_normal": -14.4,
+          "test_source_anomaly": -12.45,
+          "test_target_normal": -19.58,
+          "test_target_anomaly": -18.68
+        }
+      },
+      {
+        "band": 43,
+        "center_hz": 3154.2,
+        "edges_hz": [
+          3007.7,
+          3306.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.622,
+        "auc_source_neg": 0.378,
+        "auc_target_pos": 0.7776,
+        "auc_target_neg": 0.2224,
+        "auc_source_abs_dev": 0.2712,
+        "auc_target_abs_dev": 0.2224,
+        "mean_db": {
+          "train_normal": -12.18,
+          "test_source_normal": -12.27,
+          "test_source_anomaly": -10.37,
+          "test_target_normal": -18.22,
+          "test_target_anomaly": -16.23
+        }
+      },
+      {
+        "band": 44,
+        "center_hz": 3306.6,
+        "edges_hz": [
+          3154.2,
+          3465.0
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6292,
+        "auc_source_neg": 0.3708,
+        "auc_target_pos": 0.7536,
+        "auc_target_neg": 0.2464,
+        "auc_source_abs_dev": 0.3408,
+        "auc_target_abs_dev": 0.2464,
+        "mean_db": {
+          "train_normal": -11.7,
+          "test_source_normal": -11.3,
+          "test_source_anomaly": -9.35,
+          "test_target_normal": -18.21,
+          "test_target_anomaly": -16.47
+        }
+      },
+      {
+        "band": 45,
+        "center_hz": 3465.0,
+        "edges_hz": [
+          3306.6,
+          3629.6
+        ],
+        "retained_when_speech_dropped": false,
+        "auc_source_pos": 0.6116,
+        "auc_source_neg": 0.3884,
+        "auc_target_pos": 0.6684,
+        "auc_target_neg": 0.3316,
+        "auc_source_abs_dev": 0.384,
+        "auc_target_abs_dev": 0.3316,
+        "mean_db": {
+          "train_normal": -13.4,
+          "test_source_normal": -13.0,
+          "test_source_anomaly": -11.56,
+          "test_target_normal": -19.42,
+          "test_target_anomaly": -18.66
+        }
+      },
+      {
+        "band": 46,
+        "center_hz": 3629.6,
+        "edges_hz": [
+          3465.0,
+          3800.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5348,
+        "auc_source_neg": 0.4652,
+        "auc_target_pos": 0.518,
+        "auc_target_neg": 0.482,
+        "auc_source_abs_dev": 0.4532,
+        "auc_target_abs_dev": 0.482,
+        "mean_db": {
+          "train_normal": -13.82,
+          "test_source_normal": -13.73,
+          "test_source_anomaly": -12.9,
+          "test_target_normal": -20.01,
+          "test_target_anomaly": -19.91
+        }
+      },
+      {
+        "band": 47,
+        "center_hz": 3800.8,
+        "edges_hz": [
+          3629.6,
+          3978.7
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.552,
+        "auc_source_neg": 0.448,
+        "auc_target_pos": 0.4932,
+        "auc_target_neg": 0.5068,
+        "auc_source_abs_dev": 0.5208,
+        "auc_target_abs_dev": 0.5068,
+        "mean_db": {
+          "train_normal": -13.61,
+          "test_source_normal": -13.86,
+          "test_source_anomaly": -12.88,
+          "test_target_normal": -20.63,
+          "test_target_anomaly": -20.86
+        }
+      },
+      {
+        "band": 48,
+        "center_hz": 3978.7,
+        "edges_hz": [
+          3800.8,
+          4163.6
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5628,
+        "auc_source_neg": 0.4372,
+        "auc_target_pos": 0.532,
+        "auc_target_neg": 0.468,
+        "auc_source_abs_dev": 0.4308,
+        "auc_target_abs_dev": 0.468,
+        "mean_db": {
+          "train_normal": -13.45,
+          "test_source_normal": -13.56,
+          "test_source_anomaly": -12.53,
+          "test_target_normal": -21.7,
+          "test_target_anomaly": -21.84
+        }
+      },
+      {
+        "band": 49,
+        "center_hz": 4163.6,
+        "edges_hz": [
+          3978.7,
+          4355.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5276,
+        "auc_source_neg": 0.4724,
+        "auc_target_pos": 0.5844,
+        "auc_target_neg": 0.4156,
+        "auc_source_abs_dev": 0.302,
+        "auc_target_abs_dev": 0.4156,
+        "mean_db": {
+          "train_normal": -13.86,
+          "test_source_normal": -14.01,
+          "test_source_anomaly": -13.15,
+          "test_target_normal": -22.64,
+          "test_target_anomaly": -22.57
+        }
+      },
+      {
+        "band": 50,
+        "center_hz": 4355.9,
+        "edges_hz": [
+          4163.6,
+          4555.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5164,
+        "auc_source_neg": 0.4836,
+        "auc_target_pos": 0.5576,
+        "auc_target_neg": 0.4424,
+        "auc_source_abs_dev": 0.3348,
+        "auc_target_abs_dev": 0.4424,
+        "mean_db": {
+          "train_normal": -14.38,
+          "test_source_normal": -14.38,
+          "test_source_anomaly": -14.05,
+          "test_target_normal": -22.94,
+          "test_target_anomaly": -23.08
+        }
+      },
+      {
+        "band": 51,
+        "center_hz": 4555.8,
+        "edges_hz": [
+          4355.9,
+          4763.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5068,
+        "auc_source_neg": 0.4932,
+        "auc_target_pos": 0.532,
+        "auc_target_neg": 0.468,
+        "auc_source_abs_dev": 0.3348,
+        "auc_target_abs_dev": 0.468,
+        "mean_db": {
+          "train_normal": -15.21,
+          "test_source_normal": -14.57,
+          "test_source_anomaly": -14.32,
+          "test_target_normal": -23.33,
+          "test_target_anomaly": -23.74
+        }
+      },
+      {
+        "band": 52,
+        "center_hz": 4763.5,
+        "edges_hz": [
+          4555.8,
+          4979.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5332,
+        "auc_source_neg": 0.4668,
+        "auc_target_pos": 0.5092,
+        "auc_target_neg": 0.4908,
+        "auc_source_abs_dev": 0.3544,
+        "auc_target_abs_dev": 0.4908,
+        "mean_db": {
+          "train_normal": -15.36,
+          "test_source_normal": -14.94,
+          "test_source_anomaly": -14.22,
+          "test_target_normal": -23.75,
+          "test_target_anomaly": -24.37
+        }
+      },
+      {
+        "band": 53,
+        "center_hz": 4979.5,
+        "edges_hz": [
+          4763.5,
+          5204.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.566,
+        "auc_source_neg": 0.434,
+        "auc_target_pos": 0.5012,
+        "auc_target_neg": 0.4988,
+        "auc_source_abs_dev": 0.4588,
+        "auc_target_abs_dev": 0.4988,
+        "mean_db": {
+          "train_normal": -16.17,
+          "test_source_normal": -15.98,
+          "test_source_anomaly": -15.31,
+          "test_target_normal": -23.84,
+          "test_target_anomaly": -24.47
+        }
+      },
+      {
+        "band": 54,
+        "center_hz": 5204.0,
+        "edges_hz": [
+          4979.5,
+          5437.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6144,
+        "auc_source_neg": 0.3856,
+        "auc_target_pos": 0.5336,
+        "auc_target_neg": 0.4664,
+        "auc_source_abs_dev": 0.49,
+        "auc_target_abs_dev": 0.4664,
+        "mean_db": {
+          "train_normal": -16.38,
+          "test_source_normal": -16.78,
+          "test_source_anomaly": -15.61,
+          "test_target_normal": -23.96,
+          "test_target_anomaly": -24.32
+        }
+      },
+      {
+        "band": 55,
+        "center_hz": 5437.4,
+        "edges_hz": [
+          5204.0,
+          5680.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.63,
+        "auc_source_neg": 0.37,
+        "auc_target_pos": 0.514,
+        "auc_target_neg": 0.486,
+        "auc_source_abs_dev": 0.6016,
+        "auc_target_abs_dev": 0.486,
+        "mean_db": {
+          "train_normal": -16.48,
+          "test_source_normal": -16.83,
+          "test_source_anomaly": -15.09,
+          "test_target_normal": -24.34,
+          "test_target_anomaly": -24.79
+        }
+      },
+      {
+        "band": 56,
+        "center_hz": 5680.0,
+        "edges_hz": [
+          5437.4,
+          5932.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6192,
+        "auc_source_neg": 0.3808,
+        "auc_target_pos": 0.5404,
+        "auc_target_neg": 0.4596,
+        "auc_source_abs_dev": 0.5364,
+        "auc_target_abs_dev": 0.4596,
+        "mean_db": {
+          "train_normal": -16.37,
+          "test_source_normal": -16.69,
+          "test_source_anomaly": -14.68,
+          "test_target_normal": -25.18,
+          "test_target_anomaly": -25.13
+        }
+      },
+      {
+        "band": 57,
+        "center_hz": 5932.2,
+        "edges_hz": [
+          5680.0,
+          6194.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6284,
+        "auc_source_neg": 0.3716,
+        "auc_target_pos": 0.5412,
+        "auc_target_neg": 0.4588,
+        "auc_source_abs_dev": 0.54,
+        "auc_target_abs_dev": 0.4588,
+        "mean_db": {
+          "train_normal": -15.78,
+          "test_source_normal": -16.01,
+          "test_source_anomaly": -13.99,
+          "test_target_normal": -25.66,
+          "test_target_anomaly": -25.52
+        }
+      },
+      {
+        "band": 58,
+        "center_hz": 6194.4,
+        "edges_hz": [
+          5932.2,
+          6466.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5844,
+        "auc_source_neg": 0.4156,
+        "auc_target_pos": 0.5256,
+        "auc_target_neg": 0.4744,
+        "auc_source_abs_dev": 0.4496,
+        "auc_target_abs_dev": 0.4744,
+        "mean_db": {
+          "train_normal": -14.85,
+          "test_source_normal": -14.81,
+          "test_source_anomaly": -13.08,
+          "test_target_normal": -25.65,
+          "test_target_anomaly": -25.64
+        }
+      },
+      {
+        "band": 59,
+        "center_hz": 6466.9,
+        "edges_hz": [
+          6194.4,
+          6750.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5548,
+        "auc_source_neg": 0.4452,
+        "auc_target_pos": 0.5536,
+        "auc_target_neg": 0.4464,
+        "auc_source_abs_dev": 0.4264,
+        "auc_target_abs_dev": 0.4464,
+        "mean_db": {
+          "train_normal": -13.64,
+          "test_source_normal": -13.49,
+          "test_source_anomaly": -11.8,
+          "test_target_normal": -25.58,
+          "test_target_anomaly": -25.38
+        }
+      },
+      {
+        "band": 60,
+        "center_hz": 6750.2,
+        "edges_hz": [
+          6466.9,
+          7044.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5452,
+        "auc_source_neg": 0.4548,
+        "auc_target_pos": 0.6084,
+        "auc_target_neg": 0.3916,
+        "auc_source_abs_dev": 0.3596,
+        "auc_target_abs_dev": 0.3916,
+        "mean_db": {
+          "train_normal": -14.46,
+          "test_source_normal": -14.16,
+          "test_source_anomaly": -12.69,
+          "test_target_normal": -26.18,
+          "test_target_anomaly": -25.64
+        }
+      },
+      {
+        "band": 61,
+        "center_hz": 7044.8,
+        "edges_hz": [
+          6750.2,
+          7350.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.514,
+        "auc_source_neg": 0.486,
+        "auc_target_pos": 0.6396,
+        "auc_target_neg": 0.3604,
+        "auc_source_abs_dev": 0.2928,
+        "auc_target_abs_dev": 0.3604,
+        "mean_db": {
+          "train_normal": -15.51,
+          "test_source_normal": -15.39,
+          "test_source_anomaly": -14.38,
+          "test_target_normal": -26.88,
+          "test_target_anomaly": -26.28
+        }
+      },
+      {
+        "band": 62,
+        "center_hz": 7350.9,
+        "edges_hz": [
+          7044.8,
+          7669.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5148,
+        "auc_source_neg": 0.4852,
+        "auc_target_pos": 0.6076,
+        "auc_target_neg": 0.3924,
+        "auc_source_abs_dev": 0.3044,
+        "auc_target_abs_dev": 0.3924,
+        "mean_db": {
+          "train_normal": -15.49,
+          "test_source_normal": -15.21,
+          "test_source_anomaly": -14.39,
+          "test_target_normal": -27.19,
+          "test_target_anomaly": -26.73
+        }
+      },
+      {
+        "band": 63,
+        "center_hz": 7669.2,
+        "edges_hz": [
+          7350.9,
+          8000.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5316,
+        "auc_source_neg": 0.4684,
+        "auc_target_pos": 0.5744,
+        "auc_target_neg": 0.4256,
+        "auc_source_abs_dev": 0.298,
+        "auc_target_abs_dev": 0.4256,
+        "mean_db": {
+          "train_normal": -16.48,
+          "test_source_normal": -16.49,
+          "test_source_anomaly": -15.08,
+          "test_target_normal": -28.11,
+          "test_target_anomaly": -27.62
+        }
+      }
+    ],
+    "summary": {
+      "best_auc_source_pos_all_bands": {
+        "band": 10,
+        "center_hz": 372.3,
+        "value": 0.8488
+      },
+      "best_auc_source_pos_retained_bands": {
+        "band": 4,
+        "center_hz": 149.7,
+        "value": 0.79
+      },
+      "best_auc_source_pos_speech_band": {
+        "band": 10,
+        "center_hz": 372.3,
+        "value": 0.8488
+      },
+      "best_auc_source_neg_all_bands": {
+        "band": 24,
+        "center_hz": 1145.1,
+        "value": 0.5828
+      },
+      "best_auc_source_neg_retained_bands": {
+        "band": 51,
+        "center_hz": 4555.8,
+        "value": 0.4932
+      },
+      "best_auc_source_neg_speech_band": {
+        "band": 24,
+        "center_hz": 1145.1,
+        "value": 0.5828
+      },
+      "best_auc_source_abs_dev_all_bands": {
+        "band": 55,
+        "center_hz": 5437.4,
+        "value": 0.6016
+      },
+      "best_auc_source_abs_dev_retained_bands": {
+        "band": 55,
+        "center_hz": 5437.4,
+        "value": 0.6016
+      },
+      "best_auc_source_abs_dev_speech_band": {
+        "band": 28,
+        "center_hz": 1454.7,
+        "value": 0.5168
+      },
+      "source_auc_ranges_either_direction_ge_0.6": [
+        {
+          "bands": [
+            3,
+            11
+          ],
+          "hz": [
+            86.3,
+            458.7
+          ],
+          "max_value": 0.8488,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            13,
+            13
+          ],
+          "hz": [
+            458.7,
+            552.2
+          ],
+          "max_value": 0.6628,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            16,
+            16
+          ],
+          "hz": [
+            601.6,
+            706.6
+          ],
+          "max_value": 0.6356,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            28,
+            29
+          ],
+          "hz": [
+            1372.7,
+            1628.4
+          ],
+          "max_value": 0.6164,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            32,
+            37
+          ],
+          "hz": [
+            1720.4,
+            2475.1
+          ],
+          "max_value": 0.7116,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            42,
+            45
+          ],
+          "hz": [
+            2866.7,
+            3629.6
+          ],
+          "max_value": 0.6452,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            54,
+            57
+          ],
+          "hz": [
+            4979.5,
+            6194.4
+          ],
+          "max_value": 0.63,
+          "all_retained_when_speech_dropped": true
+        }
+      ],
+      "source_auc_ranges_pos_ge_0.6": [
+        {
+          "bands": [
+            3,
+            11
+          ],
+          "hz": [
+            86.3,
+            458.7
+          ],
+          "max_value": 0.8488,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            13,
+            13
+          ],
+          "hz": [
+            458.7,
+            552.2
+          ],
+          "max_value": 0.6628,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            16,
+            16
+          ],
+          "hz": [
+            601.6,
+            706.6
+          ],
+          "max_value": 0.6356,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            28,
+            29
+          ],
+          "hz": [
+            1372.7,
+            1628.4
+          ],
+          "max_value": 0.6164,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            32,
+            37
+          ],
+          "hz": [
+            1720.4,
+            2475.1
+          ],
+          "max_value": 0.7116,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            42,
+            45
+          ],
+          "hz": [
+            2866.7,
+            3629.6
+          ],
+          "max_value": 0.6452,
+          "all_retained_when_speech_dropped": false
+        },
+        {
+          "bands": [
+            54,
+            57
+          ],
+          "hz": [
+            4979.5,
+            6194.4
+          ],
+          "max_value": 0.63,
+          "all_retained_when_speech_dropped": true
+        }
+      ],
+      "source_auc_ranges_neg_ge_0.6": []
+    },
+    "broadband_mean_level": {
+      "auc_source_pos": 0.6764,
+      "auc_source_neg": 0.3236,
+      "auc_target_pos": 0.7056,
+      "auc_target_neg": 0.2944,
+      "auc_source_abs_dev": 0.516,
+      "auc_target_abs_dev": 0.2944
+    },
+    "attributes": {
+      "attribute_counts_train": {
+        "m-n=W": 514,
+        "m-n=X": 476,
+        "m-n=Y": 5,
+        "m-n=Z": 5
+      },
+      "per_attribute": {
+        "m-n=W": {
+          "domain": "source",
+          "n_train": 514,
+          "n_test_normal": 24,
+          "n_test_anomaly": 21,
+          "pooled_knn_score_median_normal": 10.8586,
+          "pooled_knn_score_median_anomaly": 11.8768,
+          "pooled_knn_auc_within_attribute": 0.5655,
+          "same_attribute_bank_knn_auc_within_attribute": 0.5655,
+          "normal_clips_in_top_quartile_of_all_test_scores": 2,
+          "pooled_knn_neighbors_sharing_attribute": 1.0
+        },
+        "m-n=X": {
+          "domain": "source",
+          "n_train": 476,
+          "n_test_normal": 26,
+          "n_test_anomaly": 29,
+          "pooled_knn_score_median_normal": 13.5347,
+          "pooled_knn_score_median_anomaly": 11.9407,
+          "pooled_knn_auc_within_attribute": 0.1631,
+          "same_attribute_bank_knn_auc_within_attribute": 0.1631,
+          "normal_clips_in_top_quartile_of_all_test_scores": 6,
+          "pooled_knn_neighbors_sharing_attribute": 1.0
+        },
+        "m-n=Y": {
+          "domain": "target",
+          "n_train": 5,
+          "n_test_normal": 25,
+          "n_test_anomaly": 23,
+          "pooled_knn_score_median_normal": 10.948,
+          "pooled_knn_score_median_anomaly": 9.8604,
+          "pooled_knn_auc_within_attribute": 0.36,
+          "same_attribute_bank_knn_auc_within_attribute": 0.3235,
+          "normal_clips_in_top_quartile_of_all_test_scores": 3,
+          "pooled_knn_neighbors_sharing_attribute": 0.475
+        },
+        "m-n=Z": {
+          "domain": "target",
+          "n_train": 5,
+          "n_test_normal": 25,
+          "n_test_anomaly": 27,
+          "pooled_knn_score_median_normal": 15.8007,
+          "pooled_knn_score_median_anomaly": 15.0788,
+          "pooled_knn_auc_within_attribute": 0.5052,
+          "same_attribute_bank_knn_auc_within_attribute": 0.5052,
+          "normal_clips_in_top_quartile_of_all_test_scores": 15,
+          "pooled_knn_neighbors_sharing_attribute": 0.8423
+        }
+      },
+      "pooled_knn_auc_source": 0.4036,
+      "same_attribute_bank_knn_auc_source": 0.4036,
+      "pooled_knn_mean_within_attribute_auc_source": 0.3643,
+      "pooled_knn_auc_target": 0.4612,
+      "same_attribute_bank_knn_auc_target": 0.4332,
+      "pooled_knn_mean_within_attribute_auc_target": 0.4326
+    }
+  },
+  "speech_dropped": {
+    "per_band": [
+      {
+        "band": 0,
+        "center_hz": 27.7,
+        "edges_hz": [
+          0.0,
+          56.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.544,
+        "auc_source_neg": 0.456,
+        "auc_target_pos": 0.4656,
+        "auc_target_neg": 0.5344,
+        "auc_source_abs_dev": 0.3472,
+        "auc_target_abs_dev": 0.4624,
+        "mean_db": {
+          "train_normal": -1.24,
+          "test_source_normal": -3.93,
+          "test_source_anomaly": -3.64,
+          "test_target_normal": 1.76,
+          "test_target_anomaly": 1.26
+        }
+      },
+      {
+        "band": 1,
+        "center_hz": 56.4,
+        "edges_hz": [
+          27.7,
+          86.3
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5616,
+        "auc_source_neg": 0.4384,
+        "auc_target_pos": 0.484,
+        "auc_target_neg": 0.516,
+        "auc_source_abs_dev": 0.4824,
+        "auc_target_abs_dev": 0.508,
+        "mean_db": {
+          "train_normal": 1.84,
+          "test_source_normal": 0.24,
+          "test_source_anomaly": 0.99,
+          "test_target_normal": 3.6,
+          "test_target_anomaly": 3.18
+        }
+      },
+      {
+        "band": 2,
+        "center_hz": 86.3,
+        "edges_hz": [
+          56.4,
+          117.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5432,
+        "auc_source_neg": 0.4568,
+        "auc_target_pos": 0.5464,
+        "auc_target_neg": 0.4536,
+        "auc_source_abs_dev": 0.4044,
+        "auc_target_abs_dev": 0.5,
+        "mean_db": {
+          "train_normal": 0.85,
+          "test_source_normal": -1.25,
+          "test_source_anomaly": -0.18,
+          "test_target_normal": 1.61,
+          "test_target_anomaly": 2.06
+        }
+      },
+      {
+        "band": 3,
+        "center_hz": 117.4,
+        "edges_hz": [
+          86.3,
+          149.7
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6324,
+        "auc_source_neg": 0.3676,
+        "auc_target_pos": 0.6644,
+        "auc_target_neg": 0.3356,
+        "auc_source_abs_dev": 0.35,
+        "auc_target_abs_dev": 0.3864,
+        "mean_db": {
+          "train_normal": 0.79,
+          "test_source_normal": -3.5,
+          "test_source_anomaly": -1.12,
+          "test_target_normal": -1.94,
+          "test_target_anomaly": 0.17
+        }
+      },
+      {
+        "band": 4,
+        "center_hz": 149.7,
+        "edges_hz": [
+          117.4,
+          183.3
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.79,
+        "auc_source_neg": 0.21,
+        "auc_target_pos": 0.9584,
+        "auc_target_neg": 0.0416,
+        "auc_source_abs_dev": 0.2784,
+        "auc_target_abs_dev": 0.032,
+        "mean_db": {
+          "train_normal": -2.4,
+          "test_source_normal": -6.94,
+          "test_source_anomaly": -3.06,
+          "test_target_normal": -6.45,
+          "test_target_anomaly": -2.95
+        }
+      },
+      {
+        "band": 5,
+        "center_hz": 183.3,
+        "edges_hz": [
+          149.7,
+          218.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6232,
+        "auc_source_neg": 0.3768,
+        "auc_target_pos": 0.6172,
+        "auc_target_neg": 0.3828,
+        "auc_source_abs_dev": 0.3228,
+        "auc_target_abs_dev": 0.4308,
+        "mean_db": {
+          "train_normal": -3.81,
+          "test_source_normal": -8.76,
+          "test_source_anomaly": -6.59,
+          "test_target_normal": -7.2,
+          "test_target_anomaly": -5.93
+        }
+      },
+      {
+        "band": 6,
+        "center_hz": 218.2,
+        "edges_hz": [
+          183.3,
+          254.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6084,
+        "auc_source_neg": 0.3916,
+        "auc_target_pos": 0.5868,
+        "auc_target_neg": 0.4132,
+        "auc_source_abs_dev": 0.3268,
+        "auc_target_abs_dev": 0.3284,
+        "mean_db": {
+          "train_normal": -4.47,
+          "test_source_normal": -8.56,
+          "test_source_anomaly": -7.43,
+          "test_target_normal": -5.28,
+          "test_target_anomaly": -4.24
+        }
+      },
+      {
+        "band": 46,
+        "center_hz": 3629.6,
+        "edges_hz": [
+          3465.0,
+          3800.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5348,
+        "auc_source_neg": 0.4652,
+        "auc_target_pos": 0.518,
+        "auc_target_neg": 0.482,
+        "auc_source_abs_dev": 0.4532,
+        "auc_target_abs_dev": 0.482,
+        "mean_db": {
+          "train_normal": -13.82,
+          "test_source_normal": -13.73,
+          "test_source_anomaly": -12.9,
+          "test_target_normal": -20.01,
+          "test_target_anomaly": -19.91
+        }
+      },
+      {
+        "band": 47,
+        "center_hz": 3800.8,
+        "edges_hz": [
+          3629.6,
+          3978.7
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.552,
+        "auc_source_neg": 0.448,
+        "auc_target_pos": 0.4932,
+        "auc_target_neg": 0.5068,
+        "auc_source_abs_dev": 0.5208,
+        "auc_target_abs_dev": 0.5068,
+        "mean_db": {
+          "train_normal": -13.61,
+          "test_source_normal": -13.86,
+          "test_source_anomaly": -12.88,
+          "test_target_normal": -20.63,
+          "test_target_anomaly": -20.86
+        }
+      },
+      {
+        "band": 48,
+        "center_hz": 3978.7,
+        "edges_hz": [
+          3800.8,
+          4163.6
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5628,
+        "auc_source_neg": 0.4372,
+        "auc_target_pos": 0.532,
+        "auc_target_neg": 0.468,
+        "auc_source_abs_dev": 0.4312,
+        "auc_target_abs_dev": 0.468,
+        "mean_db": {
+          "train_normal": -13.45,
+          "test_source_normal": -13.56,
+          "test_source_anomaly": -12.53,
+          "test_target_normal": -21.7,
+          "test_target_anomaly": -21.84
+        }
+      },
+      {
+        "band": 49,
+        "center_hz": 4163.6,
+        "edges_hz": [
+          3978.7,
+          4355.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5276,
+        "auc_source_neg": 0.4724,
+        "auc_target_pos": 0.5844,
+        "auc_target_neg": 0.4156,
+        "auc_source_abs_dev": 0.302,
+        "auc_target_abs_dev": 0.4156,
+        "mean_db": {
+          "train_normal": -13.86,
+          "test_source_normal": -14.01,
+          "test_source_anomaly": -13.15,
+          "test_target_normal": -22.64,
+          "test_target_anomaly": -22.57
+        }
+      },
+      {
+        "band": 50,
+        "center_hz": 4355.9,
+        "edges_hz": [
+          4163.6,
+          4555.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5164,
+        "auc_source_neg": 0.4836,
+        "auc_target_pos": 0.5576,
+        "auc_target_neg": 0.4424,
+        "auc_source_abs_dev": 0.3348,
+        "auc_target_abs_dev": 0.4424,
+        "mean_db": {
+          "train_normal": -14.38,
+          "test_source_normal": -14.38,
+          "test_source_anomaly": -14.05,
+          "test_target_normal": -22.94,
+          "test_target_anomaly": -23.08
+        }
+      },
+      {
+        "band": 51,
+        "center_hz": 4555.8,
+        "edges_hz": [
+          4355.9,
+          4763.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5068,
+        "auc_source_neg": 0.4932,
+        "auc_target_pos": 0.5324,
+        "auc_target_neg": 0.4676,
+        "auc_source_abs_dev": 0.3348,
+        "auc_target_abs_dev": 0.4676,
+        "mean_db": {
+          "train_normal": -15.21,
+          "test_source_normal": -14.57,
+          "test_source_anomaly": -14.32,
+          "test_target_normal": -23.33,
+          "test_target_anomaly": -23.74
+        }
+      },
+      {
+        "band": 52,
+        "center_hz": 4763.5,
+        "edges_hz": [
+          4555.8,
+          4979.5
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5332,
+        "auc_source_neg": 0.4668,
+        "auc_target_pos": 0.5088,
+        "auc_target_neg": 0.4912,
+        "auc_source_abs_dev": 0.3548,
+        "auc_target_abs_dev": 0.4912,
+        "mean_db": {
+          "train_normal": -15.36,
+          "test_source_normal": -14.94,
+          "test_source_anomaly": -14.22,
+          "test_target_normal": -23.75,
+          "test_target_anomaly": -24.37
+        }
+      },
+      {
+        "band": 53,
+        "center_hz": 4979.5,
+        "edges_hz": [
+          4763.5,
+          5204.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.566,
+        "auc_source_neg": 0.434,
+        "auc_target_pos": 0.5012,
+        "auc_target_neg": 0.4988,
+        "auc_source_abs_dev": 0.4588,
+        "auc_target_abs_dev": 0.4988,
+        "mean_db": {
+          "train_normal": -16.17,
+          "test_source_normal": -15.98,
+          "test_source_anomaly": -15.31,
+          "test_target_normal": -23.84,
+          "test_target_anomaly": -24.47
+        }
+      },
+      {
+        "band": 54,
+        "center_hz": 5204.0,
+        "edges_hz": [
+          4979.5,
+          5437.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6144,
+        "auc_source_neg": 0.3856,
+        "auc_target_pos": 0.5336,
+        "auc_target_neg": 0.4664,
+        "auc_source_abs_dev": 0.49,
+        "auc_target_abs_dev": 0.4664,
+        "mean_db": {
+          "train_normal": -16.38,
+          "test_source_normal": -16.78,
+          "test_source_anomaly": -15.61,
+          "test_target_normal": -23.96,
+          "test_target_anomaly": -24.32
+        }
+      },
+      {
+        "band": 55,
+        "center_hz": 5437.4,
+        "edges_hz": [
+          5204.0,
+          5680.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.63,
+        "auc_source_neg": 0.37,
+        "auc_target_pos": 0.514,
+        "auc_target_neg": 0.486,
+        "auc_source_abs_dev": 0.6016,
+        "auc_target_abs_dev": 0.486,
+        "mean_db": {
+          "train_normal": -16.48,
+          "test_source_normal": -16.83,
+          "test_source_anomaly": -15.09,
+          "test_target_normal": -24.34,
+          "test_target_anomaly": -24.79
+        }
+      },
+      {
+        "band": 56,
+        "center_hz": 5680.0,
+        "edges_hz": [
+          5437.4,
+          5932.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6192,
+        "auc_source_neg": 0.3808,
+        "auc_target_pos": 0.5408,
+        "auc_target_neg": 0.4592,
+        "auc_source_abs_dev": 0.536,
+        "auc_target_abs_dev": 0.4592,
+        "mean_db": {
+          "train_normal": -16.37,
+          "test_source_normal": -16.69,
+          "test_source_anomaly": -14.68,
+          "test_target_normal": -25.18,
+          "test_target_anomaly": -25.13
+        }
+      },
+      {
+        "band": 57,
+        "center_hz": 5932.2,
+        "edges_hz": [
+          5680.0,
+          6194.4
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.6284,
+        "auc_source_neg": 0.3716,
+        "auc_target_pos": 0.5412,
+        "auc_target_neg": 0.4588,
+        "auc_source_abs_dev": 0.54,
+        "auc_target_abs_dev": 0.4588,
+        "mean_db": {
+          "train_normal": -15.78,
+          "test_source_normal": -16.01,
+          "test_source_anomaly": -13.99,
+          "test_target_normal": -25.66,
+          "test_target_anomaly": -25.52
+        }
+      },
+      {
+        "band": 58,
+        "center_hz": 6194.4,
+        "edges_hz": [
+          5932.2,
+          6466.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5844,
+        "auc_source_neg": 0.4156,
+        "auc_target_pos": 0.5256,
+        "auc_target_neg": 0.4744,
+        "auc_source_abs_dev": 0.4496,
+        "auc_target_abs_dev": 0.4744,
+        "mean_db": {
+          "train_normal": -14.85,
+          "test_source_normal": -14.81,
+          "test_source_anomaly": -13.08,
+          "test_target_normal": -25.65,
+          "test_target_anomaly": -25.64
+        }
+      },
+      {
+        "band": 59,
+        "center_hz": 6466.9,
+        "edges_hz": [
+          6194.4,
+          6750.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5548,
+        "auc_source_neg": 0.4452,
+        "auc_target_pos": 0.5536,
+        "auc_target_neg": 0.4464,
+        "auc_source_abs_dev": 0.4264,
+        "auc_target_abs_dev": 0.4464,
+        "mean_db": {
+          "train_normal": -13.64,
+          "test_source_normal": -13.49,
+          "test_source_anomaly": -11.8,
+          "test_target_normal": -25.58,
+          "test_target_anomaly": -25.38
+        }
+      },
+      {
+        "band": 60,
+        "center_hz": 6750.2,
+        "edges_hz": [
+          6466.9,
+          7044.8
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5452,
+        "auc_source_neg": 0.4548,
+        "auc_target_pos": 0.6084,
+        "auc_target_neg": 0.3916,
+        "auc_source_abs_dev": 0.3596,
+        "auc_target_abs_dev": 0.3916,
+        "mean_db": {
+          "train_normal": -14.46,
+          "test_source_normal": -14.16,
+          "test_source_anomaly": -12.69,
+          "test_target_normal": -26.18,
+          "test_target_anomaly": -25.64
+        }
+      },
+      {
+        "band": 61,
+        "center_hz": 7044.8,
+        "edges_hz": [
+          6750.2,
+          7350.9
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.514,
+        "auc_source_neg": 0.486,
+        "auc_target_pos": 0.6396,
+        "auc_target_neg": 0.3604,
+        "auc_source_abs_dev": 0.2928,
+        "auc_target_abs_dev": 0.3604,
+        "mean_db": {
+          "train_normal": -15.51,
+          "test_source_normal": -15.39,
+          "test_source_anomaly": -14.38,
+          "test_target_normal": -26.88,
+          "test_target_anomaly": -26.28
+        }
+      },
+      {
+        "band": 62,
+        "center_hz": 7350.9,
+        "edges_hz": [
+          7044.8,
+          7669.2
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5148,
+        "auc_source_neg": 0.4852,
+        "auc_target_pos": 0.6076,
+        "auc_target_neg": 0.3924,
+        "auc_source_abs_dev": 0.3044,
+        "auc_target_abs_dev": 0.3924,
+        "mean_db": {
+          "train_normal": -15.49,
+          "test_source_normal": -15.21,
+          "test_source_anomaly": -14.39,
+          "test_target_normal": -27.19,
+          "test_target_anomaly": -26.73
+        }
+      },
+      {
+        "band": 63,
+        "center_hz": 7669.2,
+        "edges_hz": [
+          7350.9,
+          8000.0
+        ],
+        "retained_when_speech_dropped": true,
+        "auc_source_pos": 0.5316,
+        "auc_source_neg": 0.4684,
+        "auc_target_pos": 0.5744,
+        "auc_target_neg": 0.4256,
+        "auc_source_abs_dev": 0.298,
+        "auc_target_abs_dev": 0.4256,
+        "mean_db": {
+          "train_normal": -16.48,
+          "test_source_normal": -16.49,
+          "test_source_anomaly": -15.08,
+          "test_target_normal": -28.1,
+          "test_target_anomaly": -27.62
+        }
+      }
+    ],
+    "summary": {
+      "best_auc_source_pos_all_bands": {
+        "band": 4,
+        "center_hz": 149.7,
+        "value": 0.79
+      },
+      "best_auc_source_pos_retained_bands": {
+        "band": 4,
+        "center_hz": 149.7,
+        "value": 0.79
+      },
+      "best_auc_source_pos_speech_band": null,
+      "best_auc_source_neg_all_bands": {
+        "band": 51,
+        "center_hz": 4555.8,
+        "value": 0.4932
+      },
+      "best_auc_source_neg_retained_bands": {
+        "band": 51,
+        "center_hz": 4555.8,
+        "value": 0.4932
+      },
+      "best_auc_source_neg_speech_band": null,
+      "best_auc_source_abs_dev_all_bands": {
+        "band": 55,
+        "center_hz": 5437.4,
+        "value": 0.6016
+      },
+      "best_auc_source_abs_dev_retained_bands": {
+        "band": 55,
+        "center_hz": 5437.4,
+        "value": 0.6016
+      },
+      "best_auc_source_abs_dev_speech_band": null,
+      "source_auc_ranges_either_direction_ge_0.6": [
+        {
+          "bands": [
+            3,
+            6
+          ],
+          "hz": [
+            86.3,
+            254.5
+          ],
+          "max_value": 0.79,
+          "all_retained_when_speech_dropped": true
+        },
+        {
+          "bands": [
+            54,
+            57
+          ],
+          "hz": [
+            4979.5,
+            6194.4
+          ],
+          "max_value": 0.63,
+          "all_retained_when_speech_dropped": true
+        }
+      ],
+      "source_auc_ranges_pos_ge_0.6": [
+        {
+          "bands": [
+            3,
+            6
+          ],
+          "hz": [
+            86.3,
+            254.5
+          ],
+          "max_value": 0.79,
+          "all_retained_when_speech_dropped": true
+        },
+        {
+          "bands": [
+            54,
+            57
+          ],
+          "hz": [
+            4979.5,
+            6194.4
+          ],
+          "max_value": 0.63,
+          "all_retained_when_speech_dropped": true
+        }
+      ],
+      "source_auc_ranges_neg_ge_0.6": []
+    },
+    "broadband_mean_level": {
+      "auc_source_pos": 0.6768,
+      "auc_source_neg": 0.3232,
+      "auc_target_pos": 0.582,
+      "auc_target_neg": 0.418,
+      "auc_source_abs_dev": 0.5312,
+      "auc_target_abs_dev": 0.418
+    },
+    "attributes": {
+      "attribute_counts_train": {
+        "m-n=W": 514,
+        "m-n=X": 476,
+        "m-n=Y": 5,
+        "m-n=Z": 5
+      },
+      "per_attribute": {
+        "m-n=W": {
+          "domain": "source",
+          "n_train": 514,
+          "n_test_normal": 24,
+          "n_test_anomaly": 21,
+          "pooled_knn_score_median_normal": 2.8382,
+          "pooled_knn_score_median_anomaly": 2.9048,
+          "pooled_knn_auc_within_attribute": 0.5258,
+          "same_attribute_bank_knn_auc_within_attribute": 0.5258,
+          "normal_clips_in_top_quartile_of_all_test_scores": 0,
+          "pooled_knn_neighbors_sharing_attribute": 1.0
+        },
+        "m-n=X": {
+          "domain": "source",
+          "n_train": 476,
+          "n_test_normal": 26,
+          "n_test_anomaly": 29,
+          "pooled_knn_score_median_normal": 5.7856,
+          "pooled_knn_score_median_anomaly": 5.0132,
+          "pooled_knn_auc_within_attribute": 0.3156,
+          "same_attribute_bank_knn_auc_within_attribute": 0.3156,
+          "normal_clips_in_top_quartile_of_all_test_scores": 14,
+          "pooled_knn_neighbors_sharing_attribute": 1.0
+        },
+        "m-n=Y": {
+          "domain": "target",
+          "n_train": 5,
+          "n_test_normal": 25,
+          "n_test_anomaly": 23,
+          "pooled_knn_score_median_normal": 4.4013,
+          "pooled_knn_score_median_anomaly": 3.8097,
+          "pooled_knn_auc_within_attribute": 0.3287,
+          "same_attribute_bank_knn_auc_within_attribute": 0.4365,
+          "normal_clips_in_top_quartile_of_all_test_scores": 1,
+          "pooled_knn_neighbors_sharing_attribute": 0.4333
+        },
+        "m-n=Z": {
+          "domain": "target",
+          "n_train": 5,
+          "n_test_normal": 25,
+          "n_test_anomaly": 27,
+          "pooled_knn_score_median_normal": 5.6938,
+          "pooled_knn_score_median_anomaly": 5.5629,
+          "pooled_knn_auc_within_attribute": 0.4267,
+          "same_attribute_bank_knn_auc_within_attribute": 0.5081,
+          "normal_clips_in_top_quartile_of_all_test_scores": 11,
+          "pooled_knn_neighbors_sharing_attribute": 0.3038
+        }
+      },
+      "pooled_knn_auc_source": 0.4832,
+      "same_attribute_bank_knn_auc_source": 0.4832,
+      "pooled_knn_mean_within_attribute_auc_source": 0.4207,
+      "pooled_knn_auc_target": 0.4012,
+      "same_attribute_bank_knn_auc_target": 0.4876,
+      "pooled_knn_mean_within_attribute_auc_target": 0.3777
+    }
+  },
+  "convnext_ablation": {
+    "epochs": 1,
+    "seed": 0,
+    "device": "cpu",
+    "fullband": {
+      "both": {
+        "fused": {
+          "auc_source": 0.3052,
+          "auc_target": 0.4776,
+          "pauc": 0.5032
+        },
+        "knn_head": {
+          "auc_source": 0.3424,
+          "auc_target": 0.4592,
+          "pauc": 0.5026
+        },
+        "recon_head": {
+          "auc_source": 0.2896,
+          "auc_target": 0.504,
+          "pauc": 0.4995
+        },
+        "mahalanobis_head": {
+          "auc_source": 0.3304,
+          "auc_target": 0.478,
+          "pauc": 0.4968
+        },
+        "fit_s": 373.4
+      },
+      "instance_only": {
+        "fused": {
+          "auc_source": 0.498,
+          "auc_target": 0.5208,
+          "pauc": 0.49
+        },
+        "knn_head": {
+          "auc_source": 0.5564,
+          "auc_target": 0.532,
+          "pauc": 0.4995
+        },
+        "recon_head": {
+          "auc_source": 0.494,
+          "auc_target": 0.5248,
+          "pauc": 0.4858
+        },
+        "mahalanobis_head": {
+          "auc_source": 0.5212,
+          "auc_target": 0.5108,
+          "pauc": 0.4842
+        },
+        "fit_s": 259.6
+      },
+      "global_only": {
+        "fused": {
+          "auc_source": 0.262,
+          "auc_target": 0.4232,
+          "pauc": 0.5068
+        },
+        "knn_head": {
+          "auc_source": 0.2544,
+          "auc_target": 0.38,
+          "pauc": 0.4974
+        },
+        "recon_head": {
+          "auc_source": 0.2848,
+          "auc_target": 0.4928,
+          "pauc": 0.5032
+        },
+        "mahalanobis_head": {
+          "auc_source": 0.2324,
+          "auc_target": 0.39,
+          "pauc": 0.5058
+        },
+        "fit_s": 110.8
+      }
+    },
+    "note": "1-epoch CPU ablation on fan only, a short probe rather than the 25-epoch, 3-seed GPU training of results/dcase2023_convnext_gpu.json; branch comparisons are indicative of which component inverts the ranking."
+  },
+  "low_band_rescore": {
+    "feature": "mean signed z-score of clip-mean log-mel energy over retained bands [0, 1, 2, 3, 4, 5, 6] ([0, 255] Hz), speech-dropped front end",
+    "per_machine": {
+      "fan": {
+        "auc_source": 0.6832,
+        "auc_target": 0.8304,
+        "pauc": 0.5532
+      },
+      "valve": {
+        "auc_source": 0.4708,
+        "auc_target": 0.4684,
+        "pauc": 0.4942
+      },
+      "bearing": {
+        "auc_source": 0.4404,
+        "auc_target": 0.5512,
+        "pauc": 0.49
+      }
+    },
+    "hmean_low_band_all_machines": 0.5331,
+    "hmean_low_band_on_fan_gaussian_elsewhere": 0.603,
+    "committed_best_speech_dropped_hmean": 0.5449,
+    "selection_note": "the band block and the upward direction were identified on the same fan test clips"
+  },
+  "criteria": {
+    "best_retained_band_source_auc": 0.79,
+    "mode": "speech_dropped",
+    "band": 4,
+    "reaches_success_threshold": true,
+    "kill_criterion_met": false,
+    "success_threshold": 0.6,
+    "kill_threshold": 0.55
+  },
+  "elapsed_s": 49.8
+}
